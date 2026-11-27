@@ -38,8 +38,7 @@ permissions:
 app:
   runtime:
     name: nodejs24.x
-  # Set by `forge register` (see docs/setup/getting-started.md, Part 4)
-  id: ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000
+  id: ari:cloud:ecosystem::app/ebb52597-53a6-40ee-abfb-68cb18725062
   storage:
     entities:
       - name: orgconfig

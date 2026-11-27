@@ -16,7 +16,7 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "types": ["node"],
-    "noEmit": true
+    "outDir": "dist"
   },
   "include": ["src", "tests", "scripts", "vitest.config.mts"]
 }

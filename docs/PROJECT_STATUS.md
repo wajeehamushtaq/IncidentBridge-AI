@@ -39,7 +39,11 @@ Legend:
 | Confluence publishing | Deferred (stretch) |
 
 ## Blockers
-1. **App registration (user action).** `forge register` needs a Developer Space and acceptance of Atlassian's Developer Terms. The user should accept the terms personally. Steps: `docs/setup/getting-started.md` Part 4. This blocks `forge lint`, deploy, install and the on-site self-test.
+1. ~~App registration~~. Done 2026-11-27 (app id `ebb52597-…`). Environments: development, staging, production.
+2. **Network blocked by Atlassian's firewall (AWS WAF "Human Verification").** Since 2026-11-27, requests from this machine's IP get an HTTP 405 captcha page from developer.atlassian.com, from the Forge runtime CDN (`forge-node-runtime.prod-east.frontend.public.atl-paas.net`) and from the demo site itself. `api.atlassian.com` still works.
+   - Effect: `forge lint` crashes (it downloads API specifications from developer.atlassian.com), and `forge deploy` fails while fetching the runtime component.
+   - Workarounds: deploy with `--no-verify` (skips the local lint only), or use another network (mobile hotspot or VPN), or wait for the block to lift.
+   - This blocks the deploy, the install and the on-site self-test.
 
 ## Decisions log
 - 2026-11-27: Target "Apps for Software Teams" plus the "Best Agents – Rovo" bonus. Both are confirmed eligible under the official rules.
