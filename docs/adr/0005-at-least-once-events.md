@@ -1,0 +1,11 @@
+# ADR-0005: At-least-once domain events with a transactional outbox and idempotent consumers
+- **Status:** Accepted
+- **Context:** Forge Async Events guarantee only at-least-once delivery (P6). Side effects such as creating Jira issues must not be duplicated.
+- **Decision:**
+  - Outbox written in the same transaction as the state change.
+  - Push to the Queue after the commit.
+  - Processed markers with `FAIL_IF_EXISTS`.
+  - Domain idempotency keys for external side effects.
+  - A failed-events store with admin replay.
+  - A scheduled reconciler for undelivered outbox entries.
+- **Consequences:** Slight extra latency and storage. Duplicate deliveries have no effect.

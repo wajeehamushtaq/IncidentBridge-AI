@@ -1,0 +1,66 @@
+# Security Architecture and Threat Model
+
+## 1. Trust boundaries
+
+```mermaid
+flowchart LR
+  subgraph Untrusted
+    B[Browser / Custom UI iframe]
+    S[Simulator / external sender]
+    E[Evidence text, logs, Jira text]
+    R[Rovo LLM output]
+  end
+  subgraph Trusted[Forge function runtime]
+    V[Zod validation + authz]
+    D[Domain + policy]
+    ST[(Forge storage - per install)]
+  end
+  B -- invoke(payload) + platform context --> V
+  S -- HMAC-signed HTTP --> V
+  R -- action call + platform context --> V
+  E -. stored as data .-> ST
+  V --> D --> ST
+```
+
+**What we trust:** the Forge invocation `context` (`accountId`, `installContext`, `cloudId`) and our storage.
+
+**What we never trust:** UI payloads, simulator payloads before the signature check, Rovo action inputs, and any free text.
+
+## 2. STRIDE
+
+| Threat | Example | Control | Test |
+|---|---|---|---|
+| **S**poofing | A forged actor ID in the payload. A forged webhook | `accountId` only from `context`. HMAC-SHA256 with constant-time compare | security/actor-spoof, security/hmac |
+| **T**ampering | Stale writes. Editing audit records. A `force:true` flag | Optimistic version check. No audit update API plus hash chain. Zod `.strict()` | reliability/concurrency, audit/chain |
+| **R**epudiation | "I didn't approve that" | Audit records hold accountId, time, policy version and evidence hash | audit/coverage |
+| **I**nformation disclosure | A user reads an incident they shouldn't. Secrets in logs. The agent leaks restricted data | Object-level authz in every resolver and action. Redaction. Safe logger (allow-listed fields) | security/idor, logging/redaction |
+| **D**enial of service | Alert flood. Oversized bodies | Dedup. Body size cap (64KB). Bounded loops. The platform rate limits | security/oversize, reliability/dup-flood |
+| **E**levation of privilege | A non-IC confirms restoration. A self-approval. Activating a policy through AI | Permission matrix with default deny. SoD predicates. Rovo actions are GET-only | security/escalation, sod |
+
+## 3. Specific controls
+
+- **Scopes:** least privilege. Document a justification for each scope in `docs/security/scopes.md` (Phase 1).
+- **Webhook ingestion:**
+  - Headers `X-IB-Timestamp`, `X-IB-Nonce` and `X-IB-Signature: sha256=<hex>`.
+  - Signature = `HMAC(secret, timestamp + "." + nonce + "." + rawBody)`.
+  - The timestamp must be within ±300s, and the nonce is claimed with `FAIL_IF_EXISTS` and a 24h TTL.
+  - The body is limited to 64KB.
+  - Failures return a generic 401 and write an audit record.
+- **Secrets:** only in Forge encrypted variables or the local `.env` (git-ignored). A secret scan runs in CI (gitleaks). Fixtures hold placeholder values only.
+- **Output sanitization:** all user and evidence text is rendered as React text nodes, never `dangerouslySetInnerHTML`. Jira descriptions are built as ADF from text nodes.
+- **Redaction:** evidence is scrubbed of token-like strings (`/(?:api[_-]?key|token|secret|password)\s*[:=]\s*\S+/i`, JWT and bearer patterns) before storage.
+- **Safe logging:** `log.info(event, {allowListedFields})`. Payloads are never logged whole.
+- **Prompt-injection resistance:**
+  - The agent has no write tools.
+  - Untrusted text is wrapped and labelled.
+  - The prompt tells the agent to treat it as data.
+  - The eval set includes injection cases.
+- **Tenant isolation:** Forge storage is per installation. We never store or accept a `cloudId` from payloads as a key.
+- **Demo reset:** guarded by `demoMode`, `demo:marker`, the ADMIN role and an audit record.
+- **Data retention:** documented. TTLs on nonces and markers. No PII beyond accountIds.
+
+## 4. Residual risks and limitations
+- The audit log is tamper-evident only at the application level. Someone with Forge developer access to the storage could alter data.
+- The HMAC secret is a single shared secret per install. Rotation is manual in the MVP.
+- Rovo LLM behaviour is non-deterministic. The controls limit its impact (read-only) but cannot guarantee its output.
+- A judge installation uses the developer's distribution. Data stays on the judge's site.

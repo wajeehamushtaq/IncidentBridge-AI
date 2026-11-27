@@ -1,0 +1,127 @@
+# Getting Started: Local Setup and Atlassian Site (Beginner Guide)
+
+Follow these steps once, in order. Each step says how to check that it worked. Allow about 30–45 minutes.
+
+**Commands:** type them in the macOS **Terminal** app (or the VS Code terminal: *View → Terminal*). Type or paste each line on its own and press Enter.
+
+---
+
+## Part 1: Switch Node.js to version 24
+
+**Why:** your Mac's default Node.js is v26.5.0. The Forge CLI refuses to run on it and asks for 22.x or 24.x. Forge apps also run on Node 24 in the cloud (`nodejs24.x`), so using 24 locally keeps the two identical.
+
+You already have **nvm** (Node Version Manager) installed and loaded from `~/.zshrc`.
+
+1. **Install Node 24:**
+   ```bash
+   nvm install 24
+   ```
+   Expected output ends with something like `Now using node v24.x.x (npm v11.x.x)`.
+
+2. **Make Node 24 the default** for every new terminal:
+   ```bash
+   nvm alias default 24
+   ```
+   Expected: `default -> 24 (-> v24.x.x)`.
+
+3. **Close the terminal and open a new one** so the change takes effect. Then check:
+   ```bash
+   node -v
+   ```
+   Expected: `v24.x.x`. If you still see `v26.5.0`, there is a second Node install that comes earlier in your PATH. Run `which node`. It should print a path containing `.nvm`. If it prints `/usr/local/bin/node`, tell Claude and we'll fix the PATH order.
+
+4. **Reinstall the Forge CLI under Node 24.** Global tools are installed per Node version.
+   ```bash
+   npm install -g @forge/cli@latest
+   forge --version
+   ```
+   Expected: a version number (16.x or newer) and **no** "Unsupported Node.js version" error.
+
+5. **Check that you are still logged in to Forge:**
+   ```bash
+   forge whoami
+   ```
+   Expected: `Logged in as Wajeeha Mushtaq (...)`. If it says you are not logged in, run `forge login`. It asks for your email and an **API token**:
+   1. Open https://id.atlassian.com/manage-profile/security/api-tokens.
+   2. Click **Create API token**, name it `forge-cli`, and copy it.
+   3. Paste the token when `forge login` asks.
+
+   Never paste this token into chat, code or commits.
+
+✅ **Part 1 is done** when `node -v` shows v24 and `forge whoami` shows your name without warnings.
+
+---
+
+## Part 2: Get an Atlassian site with Jira **and Rovo**
+
+**Why:** Forge apps run *inside* an Atlassian cloud site (`something.atlassian.net`). We need Jira Software to create tasks and **Rovo** to test the Reliability Commander agent (the "Best Agents" bonus prize).
+
+> ⚠️ **Known issue (Oct 2026):** developers on the community forum report that the **free developer site** shows Rovo as "enabled" in admin, but **Rovo Chat never appears** and agents can't be used ([forum thread](https://community.developer.atlassian.com/t/rovo-chat-agents-not-available-on-free-developer-site-for-codegeist-2026/103526)). No Atlassian staff answer has been posted yet. So we use a **Forge demo site** first (Option A). It reportedly includes Rovo. The free developer site (Option B) is the backup.
+
+### Option A (recommended): Forge demo site, created from the terminal
+
+The Forge CLI has a built-in command for this. Its existence was confirmed on your machine: `forge site provision` ("provision a demo site for development and testing"). According to the Forge docs, as quoted on the forum, the demo site includes **enterprise editions of Jira, Confluence, Jira Service Management and Rovo**. It lasts **90 days** by default, and each developer can have **one**.
+
+1. Finish Part 1 first, so Node 24 is active.
+2. Run:
+   ```bash
+   forge site provision
+   ```
+   Answer the prompts. It prints your demo site URL (`https://<name>.atlassian.net`). **Copy that URL into a note.** If it says *no sites available*, wait a few hours and try again, or use Option B for now.
+3. Open the URL in your browser and log in with the same Atlassian account.
+4. **Check Rovo:** in Jira, look for **Rovo / Chat** in the top navigation, or the Rovo icon at the top right. If you can open Rovo Chat and type a message, Rovo works. ✅
+5. **Create a Jira Software project** for the demo:
+   1. In Jira, click **Projects → Create project**.
+   2. Choose **Software development → Kanban** (or Scrum).
+   3. Choose a **team-managed** or **company-managed** project. **Company-managed** is preferred.
+   4. Name it **NexaWork Reliability** with key **NEX**.
+
+   Our app will create its tasks here.
+6. Send Claude the **site URL** and the **project key** (`NEX`). Do **not** send passwords or tokens.
+
+> 📅 **Timing:** a demo site provisioned on Nov 28 expires around Feb 26, 2027. Judging ends Feb 3, 2027, so the site lasts long enough. Judges test on **their own** sites through the installation link, not on yours.
+
+### Option B (backup): Free Atlassian Cloud developer site
+
+1. Go to https://www.atlassian.com/ondemand/signup/form?developer=true ("Cloud Developer Bundle").
+2. Log in with your Atlassian account, choose a site name (e.g. `incidentbridge-dev`), and create the site. It includes Jira, Jira Service Management and Confluence, free.
+3. **Try to activate Rovo:**
+   1. Go to https://admin.atlassian.com.
+   2. Select your organization.
+   3. Look for **Rovo** (or **Apps / Products → Rovo**, or **Atlassian Intelligence**) and choose **Activate** or **Start trial**. A community answer points to `admin.atlassian.com/rovo` with a 30-day trial. The menu labels change often, so look around for "Rovo".
+4. Check for Rovo Chat in Jira, as in Option A step 4. If it is **not** there, this is the known issue. Tell Claude: the app still works without Rovo, and we will keep trying Option A or ask on the forum.
+5. Create the **NEX** Jira Software project, as in Option A step 5.
+
+### Extra test users (needed for the separation-of-duties demo)
+
+Our app enforces separation of duties: the person who requests an approval cannot approve it. To demo this you need **2–3 Atlassian accounts** on the site.
+
+1. In Jira, go to **⚙ Settings → User management** (this opens admin.atlassian.com) **→ Invite users**.
+2. Invite 2 email addresses you control. Gmail "plus" addresses such as `you+qa@gmail.com` and `you+ic@gmail.com` often work, because they deliver to your inbox.
+3. Give them access to Jira.
+
+---
+
+## Part 3: GitHub repository (already done ✅)
+
+- Repo: https://github.com/wajeehamushtaq/IncidentBridge-AI (private, currently empty).
+- This folder is already connected to it as `origin`. Claude will **ask before** the first push.
+
+---
+
+## What to send back to Claude
+
+| Item | Example |
+|---|---|
+| Node check | `node -v` → `v24.x.x` |
+| Forge check | `forge --version` → no warnings |
+| Site URL | `https://nexawork-demo.atlassian.net` |
+| Site type | Demo site (Option A) or free developer site (Option B) |
+| Rovo Chat visible? | Yes / No |
+| Jira project key | `NEX` |
+| Extra users invited? | Yes / No |
+
+## Good to know for later (submission)
+
+- **The judges' installation link requires a production deploy.** Forge "sharing" (developer console → your app → **Distribution** → enable sharing → installation link) uses the app's **production** environment. Claude will ask for your explicit approval before running `forge deploy -e production` in Phase 8.
+- **The demo video** must be under 5 minutes, **publicly visible on YouTube**, and free of third-party copyrighted music.
