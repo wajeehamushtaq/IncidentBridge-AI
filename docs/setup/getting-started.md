@@ -109,6 +109,31 @@ Our app enforces separation of duties: the person who requests an approval canno
 
 ---
 
+## Part 4: Register the app with Atlassian (one time, about 5 minutes)
+
+**Why you, and not Claude:** registering creates the app in your Atlassian developer account and asks you to **accept Atlassian's Developer Terms**. That is a legal agreement, so you should read and accept it yourself. Forge also requires every app to belong to a **Developer Space**, and your account doesn't have one yet.
+
+1. Open the terminal **in the project folder**:
+   ```bash
+   cd ~/Desktop/incidentbridge-ai
+   node -v          # must show v24.x.x
+   ```
+2. Run:
+   ```bash
+   forge register "IncidentBridge AI"
+   ```
+3. Answer the prompts:
+   - **Developer Space.** If it offers to create one, accept and name it, e.g. `Wajeeha Dev`. If it says you have none and gives a link, open the link (developer.atlassian.com → *Developer console*), create a Developer Space there, then run step 2 again.
+   - **Terms.** Read them and accept them if you agree.
+4. Expected result: a message that the app was registered. The `id:` line in `manifest.yml` changes from `ari:cloud:ecosystem::app/00000000-0000-4000-8000-000000000000` to your real app ID.
+   Check it with:
+   ```bash
+   grep "id:" manifest.yml
+   ```
+5. Tell Claude "registered". Claude will then run `forge lint`, deploy to the **development** environment, and install the app on your demo site `one-atlas-uydc.atlassian.net`.
+
+When Claude installs the app, Atlassian may ask you to **approve its permissions** ("scopes") in the browser. The app asks only for: app storage, reading Jira issues/projects, and reading Jira user info.
+
 ## What to send back to Claude
 
 | Item | Example |

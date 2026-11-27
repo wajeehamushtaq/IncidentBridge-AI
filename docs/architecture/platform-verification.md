@@ -68,7 +68,31 @@ These are facts that were checked against official Atlassian documentation on **
   - Community sources say it requires a **production** deployment. This needs the user's explicit approval (CLAUDE.md rule) and is planned for Phase 8.
 - **Judges' sites may not have Rovo.** The judge instructions must say Rovo is needed only for the agent, and all core features work without it.
 
+## Verified from installed package types (2026-11-27)
+
+These packages were installed: `@forge/kvs` 2.1.x, `@forge/events` 3.0.x, `@forge/resolver` 2.0.x, `@forge/api` 8.5.x and `@forge/bridge` 7.4.x.
+
+- `kvs.transact()` returns a builder: `.set(key, value, {entityName, conditions?}, options?)`, `.delete(key, {entityName, conditions?})`, `.check(key, {entityName, conditions})`, then `.execute()`.
+  - **Conditions exist only for Custom Entity Store records** (the `EntityConditions` type requires `entityName`).
+  - Conditions are `Filter` builders: `new Filter().and('version', FilterConditions.equalTo(n) | notExists())`.
+  - Consequence for ADR-0004: every versioned aggregate must be a CES entity with a top-level `version` attribute. Plain KVS keys can be part of a transaction but cannot be conditioned.
+- `kvs.set(key, value, { keyPolicy: 'FAIL_IF_EXISTS', ttl: { value, unit: 'SECONDS' } })` is supported.
+  - **The error code returned when a key already exists is not documented in the package.** The adapter confirms an existing key by reading it back, and the self-test records the raw code.
+- `ForgeKvsAPIError` exposes `code` and `responseDetails.status`.
+- `@forge/events`:
+  - `new Queue({ key }).push(events)`, where each event is `{ body, delayInSeconds?, concurrency? }`.
+  - The consumer receives an `AsyncEvent` with `body`, `eventId` and `retryContext.retryCount`.
+  - Retries work by returning `new InvocationError({ retryAfter, retryReason: InvocationErrorCode.*, retryData })`.
+- `@forge/bridge`:
+  - `rovo.isEnabled()`, and `rovo.open({ type: 'forge', agentKey, agentName, prompt? })`, which also accepts `'atlassian'` and `'default'` types.
+  - `invoke()` resolves to either the body or `{ body, metadata }`. Without metadata, the body comes back directly.
+- `forge lint` requires a **registered app ID** in the manifest. Validating the manifest is therefore blocked until `forge register`.
+
 ## Still to verify (Phase 1)
+
+- [ ] **On the site:** run Admin → "Run storage self-test" and record the results here. It covers FAIL_IF_EXISTS, a duplicate create, a stale update, and the raw error codes.
+- [ ] Manifest validation with `forge lint`, after registration. Open questions: the custom-entity `any` attribute type and the index syntax.
+- [ ] The Jira `mypermissions` endpoint scope (`read:jira-user` vs `read:jira-work`).
 
 - [ ] KVS transaction API detail page (P9): the exact `.check` condition syntax for entities.
 - [ ] `@forge/resolver` and `@forge/bridge` versions in the current template.

@@ -38,7 +38,8 @@ src/integrations/memory/*           in-memory adapters for tests
 src/resolvers/                      Custom UI resolver entry points (thin)
 src/triggers/                       web triggers, async consumers, scheduled triggers
 src/agents/                         Rovo action handlers (read-only in MVP)
-contracts/                          Zod schemas (events, resolver I/O, ingestion)
+src/contracts/                      Zod schemas for resolver I/O and ingestion (docs in contracts/)
+src/platform/events/registry.ts     versioned domain event schemas
 static/frontend/                    React Custom UI + Atlaskit
 ```
 
@@ -63,13 +64,19 @@ Bounded contexts: release, risk, incident, orchestration, mitigation, recovery, 
 12. Never commit secrets. Webhook secrets are stored as Forge environment variables (`forge variables set --encrypt`).
 13. Keep `docs/PROJECT_STATUS.md` updated at the end of each phase.
 
-## Commands (Phase 1 will finalise these)
+## Commands
 
 ```
-npm test               # vitest unit + integration
-npm run test:coverage  # coverage (>=90% branches on policy/workflow/authz)
-npm run lint && npm run typecheck
+nvm use                     # Node 24 (from .nvmrc)
+npm ci && npm run frontend:install
+npm test                    # vitest unit + integration
+npm run test:coverage       # enforces >=90% branches on workflow/authz/configuration/policy
+npm run verify              # typecheck + lint + coverage + frontend typecheck + build (same as CI)
+npm run frontend:build      # MUST run before every forge deploy (deploy uploads static/frontend/build)
 forge lint
 forge deploy -e development
-forge tunnel           # local dev against the dev site
+forge install -e development --site one-atlas-uydc.atlassian.net --product jira
+forge tunnel                # local dev against the dev site
 ```
+
+Demo/dev site: `one-atlas-uydc.atlassian.net` (Forge demo site, expires 2027-02-25).

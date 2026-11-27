@@ -1,13 +1,14 @@
 # Project Status
 
-**Last updated:** 2026-11-26. **Current phase:** 0 (Discovery & Specifications), complete and awaiting review.
-**Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PST (unverified; confirm it on Devpost).
+**Last updated:** 2026-11-27. **Current phase:** 1 (Foundation). The code is done locally. **Deploying to the site is blocked** until the user registers the app (see Blockers).
+**Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
+**Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
 ## Phase tracker
 | Phase | Target dates | Status |
 |---|---|---|
-| 0 Specifications | Nov 26–27 | ☑ Delivered for review |
-| 1 Foundation | Nov 28–30 | ☐ Blocked on F-1 (dev site + Rovo) |
+| 0 Specifications | Nov 26–27 | ☑ Done (commit `docs: Phase 0 …`) |
+| 1 Foundation | Nov 28–30 | ◐ Code complete. Site deploy waits on `forge register` |
 | 2 ReleaseGuard | Dec 1–4 | ☐ |
 | 3 Incident Intelligence | Dec 5–8 | ☐ |
 | 4 Orchestration + Mitigation | Dec 9–12 | ☐ |
@@ -17,28 +18,44 @@
 | 8 Submission | Dec 20–21 | ☐ |
 
 ## Feature status
-Legend: **Implemented** (works on the dev site) / **Simulated** (labelled stand-in) / **Planned**.
+Legend:
+- **Implemented**: works on the dev site.
+- **Implemented (local)**: covered by tests, but not yet verified on the site.
+- **Simulated**: a labelled stand-in.
+- **Planned**: not built yet.
 
 | Feature | Status |
 |---|---|
-| All modules A–H, Rovo agent | Planned |
-| Monitoring/CI/QA sources | Planned as **Simulated** (signed simulator) |
+| Workflow engine + release/incident/mitigation/recovery state machines | Implemented (local) |
+| Permission matrix, SoD/ownership/Jira-admin predicates, bootstrap | Implemented (local) |
+| Configuration schema, semantic validation, versioned activation with audit and outbox | Implemented (local) |
+| Event envelope/registry, idempotent consumer, retry and failed-event store | Implemented (local) |
+| Forge adapters (KVS, CES transactions, Queue, Jira permission check) | Implemented (local). Needs the site self-test |
+| Custom UI: home page (identity, Rovo status), admin page (JSON config editor, self-test) | Implemented (local), builds |
+| CI (typecheck, lint, format, tests + coverage, frontend build, gitleaks) | Implemented. Runs on push |
+| Modules A–H, Rovo agent | Planned |
+| Monitoring/CI/QA sources | Planned as **Simulated** (signed simulator, Phase 3) |
+| Outbox redelivery (scheduled reconciler) | Planned (Phase 4, backlog C-3) |
 | Confluence publishing | Deferred (stretch) |
 
 ## Blockers
-1. **No Atlassian site yet.** The plan is a Forge demo site via `forge site provision`, because it reportedly includes Rovo; the free developer site is the fallback. Step-by-step guide: `docs/setup/getting-started.md`. This blocks F-11 and every real-site verification.
-2. **Local default Node v26.5.0** is rejected by the Forge CLI. The fix is in the same guide (Part 1).
-3. ~~Codegeist rules unverified~~. **Resolved 2026-11-27.** The user supplied the official rules PDF. See `docs/architecture/platform-verification.md`.
+1. **App registration (user action).** `forge register` needs a Developer Space and acceptance of Atlassian's Developer Terms. The user should accept the terms personally. Steps: `docs/setup/getting-started.md` Part 4. This blocks `forge lint`, deploy, install and the on-site self-test.
 
 ## Decisions log
-- 2026-11-27: Target the "Apps for Software Teams" category plus the "Best Agents – Rovo" bonus. Both are confirmed eligible under the official rules.
-- 2026-11-27: GitHub remote `origin` = github.com/wajeehamushtaq/IncidentBridge-AI (private, empty). Nothing pushed yet.
-- 2026-11-27: Judging penalises "a single hardcoded demo path". The demo must work from configuration, and judges must be able to create their own releases and incidents, not just replay the seed.
-- The installation link needs a production deploy, which requires the user's explicit approval (Phase 8).
+- 2026-11-27: Target "Apps for Software Teams" plus the "Best Agents – Rovo" bonus. Both are confirmed eligible under the official rules.
+- 2026-11-27: GitHub remote `origin` = github.com/wajeehamushtaq/IncidentBridge-AI (private). Phase 0 pushed.
+- 2026-11-27: Judging penalises "a single hardcoded demo path", so every flow must run from configuration and data entered in the UI.
+- The installation link needs a production deploy. That requires the user's explicit approval (Phase 8).
+- 2026-11-27: Node 24.22.3 installed through nvm and set as default. Forge CLI 16.0.0 reinstalled under Node 24.
+- 2026-11-27: Using a Forge demo site (`forge site provision`) rather than the free developer site, because Rovo is reportedly unavailable on free developer sites.
+- 2026-11-27 (ADR-0004 detail): KVS transaction conditions only apply to Custom Entity Store records, so all versioned aggregates are entities with a top-level `version` attribute.
+- 2026-11-27: Zod schemas moved from `contracts/` to `src/contracts/` and `src/platform/events/registry.ts`, so the Forge bundler includes them. `contracts/` keeps the human-readable docs.
 
-## Known limitations (design-level)
-- There is no backend invocation of Rovo. The agent is advisory and read-only.
-- The audit trail is tamper-evident at the application level only.
+## Known limitations
+- No backend invocation of Rovo. The agent will be advisory and read-only.
+- The audit trail is tamper-evident at the application level only (hash chain planned for Phase 5).
 - CES list queries are eventually consistent.
-- The KVS transaction condition syntax still needs verification (ADR-0004 is Proposed).
-- E2E tests run against a mocked bridge. Real-site checks are manual.
+- The error codes for KVS conditional writes are unverified until the on-site self-test runs.
+- The admin configuration editor is raw JSON in Phase 1. Forms are planned.
+- The frontend bundle is 683 KB minified (197 KB gzip). Code splitting is planned for Phase 7.
+- Outbox events are pushed after commit. Until the reconciler exists (Phase 4), a failed push leaves the event in the outbox undelivered. Phase 1 has no side-effecting consumers, so nothing is lost functionally.

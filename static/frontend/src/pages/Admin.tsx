@@ -1,0 +1,209 @@
+import Button from '@atlaskit/button/new';
+import Heading from '@atlaskit/heading';
+import Lozenge from '@atlaskit/lozenge';
+import SectionMessage from '@atlaskit/section-message';
+import TextArea from '@atlaskit/textarea';
+import { useEffect, useState } from 'react';
+import { call, type DraftView, type ErrorDetail, type SelfTestCheck, type ValidationResult } from '../api';
+import { ErrorState, Loading } from '../components/States';
+import { useResource } from '../useResource';
+
+function Issues({ result }: { result: ValidationResult }) {
+  if (result.errors.length === 0 && result.warnings.length === 0) {
+    return (
+      <SectionMessage appearance="success" title="Configuration is valid">
+        <p>Ready to activate.</p>
+      </SectionMessage>
+    );
+  }
+  return (
+    <>
+      {result.errors.length > 0 && (
+        <SectionMessage
+          appearance="error"
+          title={`${result.errors.length} problem(s) must be fixed before activation`}
+        >
+          <ul>
+            {result.errors.map((e) => (
+              <li key={`${e.path}-${e.message}`}>
+                <code>{e.path}</code>: {e.message}
+              </li>
+            ))}
+          </ul>
+        </SectionMessage>
+      )}
+      {result.warnings.length > 0 && (
+        <SectionMessage appearance="warning" title="Warnings">
+          <ul>
+            {result.warnings.map((w) => (
+              <li key={`${w.path}-${w.message}`}>
+                <code>{w.path}</code>: {w.message}
+              </li>
+            ))}
+          </ul>
+        </SectionMessage>
+      )}
+    </>
+  );
+}
+
+export function Admin() {
+  const [draftState, reload] = useResource(() => call<DraftView>('config.getDraft'));
+  const [text, setText] = useState('');
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [validation, setValidation] = useState<ValidationResult | null>(null);
+  const [busy, setBusy] = useState<'save' | 'activate' | 'selftest' | null>(null);
+  const [actionError, setActionError] = useState<ErrorDetail | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [checks, setChecks] = useState<SelfTestCheck[] | null>(null);
+
+  useEffect(() => {
+    if (draftState.status === 'ready') {
+      setText(JSON.stringify(draftState.data.draft, null, 2));
+      setValidation(draftState.data.validation);
+    }
+  }, [draftState]);
+
+  if (draftState.status === 'loading') return <Loading label="Loading configuration…" />;
+  if (draftState.status === 'error') {
+    return (
+      <main style={{ padding: 24 }}>
+        <ErrorState error={draftState.error} onRetry={reload} />
+      </main>
+    );
+  }
+  const activeVersion = draftState.data.activeVersion;
+
+  const save = async (): Promise<boolean> => {
+    setActionError(null);
+    setNotice(null);
+    let draft: unknown;
+    try {
+      draft = JSON.parse(text);
+      setParseError(null);
+    } catch (e) {
+      setParseError(e instanceof Error ? e.message : 'Invalid JSON');
+      return false;
+    }
+    setBusy('save');
+    const r = await call<ValidationResult>('config.saveDraft', { draft });
+    setBusy(null);
+    if (!r.ok) {
+      setActionError(r.error);
+      return false;
+    }
+    setValidation(r.data);
+    setNotice('Draft saved.');
+    return r.data.valid;
+  };
+
+  const activate = async () => {
+    if (!(await save())) return;
+    setBusy('activate');
+    const r = await call<{ version: number }>('config.activate', { expectedVersion: activeVersion });
+    setBusy(null);
+    if (!r.ok) {
+      setActionError(r.error);
+      return;
+    }
+    setNotice(`Configuration v${r.data.version} is now active.`);
+    reload();
+  };
+
+  const selfTest = async () => {
+    setBusy('selftest');
+    setActionError(null);
+    const r = await call<{ checks: SelfTestCheck[] }>('ops.selfTest');
+    setBusy(null);
+    if (r.ok) setChecks(r.data.checks);
+    else setActionError(r.error);
+  };
+
+  return (
+    <main style={{ padding: 24, maxWidth: 1100, display: 'grid', gap: 16 }}>
+      <Heading size="large" as="h1">
+        IncidentBridge AI: Administration
+      </Heading>
+      <p>
+        Active configuration:{' '}
+        {activeVersion === 0 ? (
+          <Lozenge appearance="moved">not activated</Lozenge>
+        ) : (
+          <Lozenge appearance="success">{`v${activeVersion}`}</Lozenge>
+        )}
+        {draftState.data.savedAt && (
+          <span> · draft saved {new Date(draftState.data.savedAt).toLocaleString()}</span>
+        )}
+      </p>
+
+      <SectionMessage appearance="information" title="Phase 1 editor">
+        <p>
+          You can edit the configuration as JSON for now. Forms for services, teams, roles and policies are
+          planned for later phases. Every change is checked on the server before it can be activated, and each
+          activation creates a new immutable version that is recorded in the audit log.
+        </p>
+      </SectionMessage>
+
+      {notice && (
+        <SectionMessage appearance="success">
+          <p>{notice}</p>
+        </SectionMessage>
+      )}
+      {actionError && <ErrorState error={actionError} />}
+      {validation && <Issues result={validation} />}
+
+      <label htmlFor="config-json">
+        <strong>Configuration draft (JSON)</strong>
+      </label>
+      <TextArea
+        id="config-json"
+        value={text}
+        onChange={(e) => setText(e.currentTarget.value)}
+        minimumRows={20}
+        maxHeight="60vh"
+        isMonospaced
+        isInvalid={parseError !== null}
+        aria-describedby={parseError ? 'json-error' : undefined}
+      />
+      {parseError && (
+        <p id="json-error" role="alert" style={{ color: 'var(--ds-text-danger, #AE2E24)' }}>
+          JSON syntax error: {parseError}
+        </p>
+      )}
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        <Button onClick={save} isDisabled={busy !== null}>
+          {busy === 'save' ? 'Saving…' : 'Save & validate'}
+        </Button>
+        <Button appearance="primary" onClick={activate} isDisabled={busy !== null}>
+          {busy === 'activate' ? 'Activating…' : 'Activate configuration'}
+        </Button>
+        <Button appearance="subtle" onClick={reload} isDisabled={busy !== null}>
+          Discard changes
+        </Button>
+      </div>
+
+      <section aria-labelledby="diag">
+        <Heading size="small" as="h2" id="diag">
+          Platform diagnostics
+        </Heading>
+        <p>
+          Checks that conditional writes and version checks behave as IncidentBridge expects on this site.
+        </p>
+        <Button onClick={selfTest} isDisabled={busy !== null}>
+          {busy === 'selftest' ? 'Running…' : 'Run storage self-test'}
+        </Button>
+        {checks && (
+          <ul>
+            {checks.map((c) => (
+              <li key={c.name}>
+                <Lozenge appearance={c.passed ? 'success' : 'removed'}>{c.passed ? 'pass' : 'fail'}</Lozenge>{' '}
+                {c.name} - <code>{c.detail}</code>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}

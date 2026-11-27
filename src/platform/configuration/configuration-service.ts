@@ -1,0 +1,200 @@
+/**
+ * Enterprise Configuration application service (docs/specifications/administration.md).
+ * Flow: draft (KVS) -> validate -> activate (immutable version + active pointer + audit + outbox in one transaction).
+ */
+import { createAuditRecord, type AuditInput, type AuditRecord } from '../audit/audit-record';
+import { assertAuthorized, authorize, type Action } from '../authorization/authorize';
+import type { ActorContext } from '../authorization/roles';
+import { createEvent } from '../events/registry';
+import type {
+  Clock,
+  EventPublisher,
+  IdGenerator,
+  KeyValueStore,
+  TransactionalStore,
+} from '../../shared/ports';
+import { AppError } from '../../shared/result';
+import { createDefaultConfiguration } from './defaults';
+import type { OrganizationConfiguration } from './schema';
+import { validateConfiguration, type ValidationResult } from './validate';
+
+export const CONFIG_ENTITY = 'orgconfig';
+const ACTIVE_KEY = 'active';
+const DRAFT_KEY = 'config:draft';
+const MAX_DRAFT_BYTES = 150_000; // well under the 240 KiB KVS value limit
+
+export interface ActiveConfiguration {
+  version: number;
+  config: OrganizationConfiguration;
+  activatedAt: string;
+  activatedBy: string;
+}
+
+interface StoredDraft {
+  draft: unknown;
+  savedBy: string;
+  savedAt: string;
+}
+
+export interface DraftView {
+  draft: unknown;
+  activeVersion: number;
+  savedBy?: string;
+  savedAt?: string;
+  validation: ValidationResult;
+}
+
+export interface ConfigurationDeps {
+  store: TransactionalStore;
+  kv: KeyValueStore;
+  publisher: EventPublisher;
+  clock: Clock;
+  ids: IdGenerator;
+  log?: (msg: string, meta?: Record<string, unknown>) => void;
+}
+
+export class ConfigurationService {
+  constructor(private readonly deps: ConfigurationDeps) {}
+
+  async getActive(): Promise<ActiveConfiguration | undefined> {
+    const rec = await this.deps.store.getEntity<ActiveConfiguration>(CONFIG_ENTITY, ACTIVE_KEY);
+    return rec?.payload;
+  }
+
+  async getDraft(actor: ActorContext): Promise<DraftView> {
+    await this.authorizeOrAudit(actor, 'config.read');
+    const [stored, active] = await Promise.all([this.deps.kv.get<StoredDraft>(DRAFT_KEY), this.getActive()]);
+    const draft =
+      stored?.draft ??
+      active?.config ??
+      createDefaultConfiguration({ adminAccountId: actor.accountId, organizationName: 'My organization' });
+    const view: DraftView = {
+      draft,
+      activeVersion: active?.version ?? 0,
+      validation: validateConfiguration(draft),
+    };
+    if (stored) {
+      view.savedBy = stored.savedBy;
+      view.savedAt = stored.savedAt;
+    }
+    return view;
+  }
+
+  async saveDraft(actor: ActorContext, draft: unknown): Promise<ValidationResult> {
+    await this.authorizeOrAudit(actor, 'config.saveDraft');
+    if (JSON.stringify(draft ?? null).length > MAX_DRAFT_BYTES) {
+      throw new AppError('VALIDATION_ERROR', `Configuration draft exceeds ${MAX_DRAFT_BYTES} bytes.`);
+    }
+    await this.deps.kv.set<StoredDraft>(DRAFT_KEY, {
+      draft,
+      savedBy: actor.accountId,
+      savedAt: this.deps.clock.now().toISOString(),
+    });
+    return validateConfiguration(draft);
+  }
+
+  async validateDraft(actor: ActorContext): Promise<ValidationResult> {
+    await this.authorizeOrAudit(actor, 'config.validate');
+    const stored = await this.deps.kv.get<StoredDraft>(DRAFT_KEY);
+    return validateConfiguration(stored?.draft);
+  }
+
+  /** expectedVersion is the active version the admin was looking at (0 = none). */
+  async activate(actor: ActorContext, expectedVersion: number): Promise<{ version: number }> {
+    await this.authorizeOrAudit(actor, 'config.activate');
+    const { store, kv, clock, ids } = this.deps;
+
+    const stored = await kv.get<StoredDraft>(DRAFT_KEY);
+    if (!stored) throw new AppError('PRECONDITION_FAILED', 'Save a configuration draft before activating.');
+
+    const result = validateConfiguration(stored.draft);
+    if (!result.valid || !result.config) {
+      const reasons = result.errors.map((e) => `${e.path}: ${e.message}`);
+      await store.commit({ audit: [this.audit(actor, 'FAILED', 'config.activate', reasons)] });
+      throw new AppError('VALIDATION_ERROR', 'The configuration draft is invalid.', reasons);
+    }
+
+    const current = await store.getEntity<ActiveConfiguration>(CONFIG_ENTITY, ACTIVE_KEY);
+    const currentVersion = current?.version ?? 0;
+    if (currentVersion !== expectedVersion) {
+      throw new AppError(
+        'CONFLICT',
+        `Configuration is at version ${currentVersion}, not ${expectedVersion}. Reload.`,
+      );
+    }
+
+    const version = currentVersion + 1;
+    const now = clock.now();
+    const active: ActiveConfiguration = {
+      version,
+      config: result.config,
+      activatedAt: now.toISOString(),
+      activatedBy: actor.accountId,
+    };
+    const correlationId = `config-v${version}`;
+    const event = createEvent(
+      {
+        key: 'PolicyActivated@1',
+        aggregateType: 'OrganizationConfiguration',
+        aggregateId: ACTIVE_KEY,
+        aggregateVersion: version,
+        correlationId,
+        actor: { type: 'user', accountId: actor.accountId },
+        payload: { policyType: 'organization-configuration', version, previousVersion: currentVersion },
+      },
+      ids.next(),
+      now,
+    );
+    const record = { version, updatedAt: now.getTime(), payload: active };
+
+    await store.commit({
+      writes: [
+        {
+          entityName: CONFIG_ENTITY,
+          key: ACTIVE_KEY,
+          record,
+          expectedVersion: current ? currentVersion : null,
+        },
+        { entityName: CONFIG_ENTITY, key: `v${version}`, record, expectedVersion: null },
+      ],
+      audit: [this.audit(actor, 'SUCCESS', 'config.activate', [], { policyVersion: version, correlationId })],
+      outbox: [event],
+    });
+
+    try {
+      await this.deps.publisher.publish([event]);
+    } catch (err) {
+      // The event is safe in the outbox, and the reconciler re-pushes it (ADR-0005).
+      this.deps.log?.('event publish deferred to outbox', { eventId: event.eventId, error: String(err) });
+    }
+    return { version };
+  }
+
+  private async authorizeOrAudit(actor: ActorContext, action: Action): Promise<void> {
+    const d = authorize(actor, action);
+    if (!d.allowed) {
+      await this.deps.store.commit({ audit: [this.audit(actor, 'DENIED', action, d.reasons)] });
+    }
+    assertAuthorized(actor, action);
+  }
+
+  private audit(
+    actor: ActorContext,
+    outcome: AuditInput['outcome'],
+    action: string,
+    reasons: string[],
+    extra: { policyVersion?: number; correlationId?: string } = {},
+  ): AuditRecord {
+    const input: AuditInput = {
+      actor: { type: 'user', accountId: actor.accountId },
+      action,
+      targetType: 'OrganizationConfiguration',
+      targetId: ACTIVE_KEY,
+      outcome,
+      reasons,
+      correlationId: extra.correlationId ?? 'configuration',
+    };
+    if (extra.policyVersion !== undefined) input.policyVersion = extra.policyVersion;
+    return createAuditRecord(input, this.deps.ids.next(), this.deps.clock.now());
+  }
+}

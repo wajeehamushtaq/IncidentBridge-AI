@@ -1,0 +1,7 @@
+node_modules
+coverage
+static/frontend/build
+package-lock.json
+docs
+static/frontend/node_modules
+*.md
