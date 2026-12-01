@@ -64,7 +64,10 @@ Legend:
 - 2026-12-01: Risk acceptance can only be recorded by ENG_MANAGER, never by the release creator (spec G2). Evidence submitter rules are listed in release-guard.md.
 - 2026-12-01: Each approval satisfies one required role, so N roles need N distinct approvers.
 
+- 2026-12-01: The on-site self-test found that the Forge entity `integer` type is 32-bit. Timestamps are now ISO strings. Entities were renamed, and the originals were kept as legacy because Forge forbids removing or retyping deployed entities (see platform-verification S2–S4).
+
 ## Known limitations
+- Four legacy custom entities (orgconfig, audit, release, selftest) stay declared but unused (S4).
 - Phase 2 has no Playwright UI e2e tests yet. The release flow is covered by integration tests against in-memory adapters. UI e2e with a mocked bridge is planned for Phase 7.
 - Recurrence history in Phase 2 comes only from the demo seed. Real postmortems feed it in Phase 5.
 - Deployment events (DEPLOYING/MONITORING) arrive with the simulator in Phase 3.

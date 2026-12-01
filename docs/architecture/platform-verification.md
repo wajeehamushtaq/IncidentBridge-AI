@@ -88,6 +88,16 @@ These packages were installed: `@forge/kvs` 2.1.x, `@forge/events` 3.0.x, `@forg
   - `invoke()` resolves to either the body or `{ body, metadata }`. Without metadata, the body comes back directly.
 - `forge lint` requires a **registered app ID** in the manifest. Validating the manifest is therefore blocked until `forge register`.
 
+## Verified on the site (one-atlas-uydc, 2026-12-01, through the admin storage self-test)
+
+| # | Fact | Consequence |
+|---|---|---|
+| S1 | `kvs.set(..., { keyPolicy: 'FAIL_IF_EXISTS' })` on an existing key rejects with `ForgeKvsAPIError code=KEY_CONFLICT status=409` | Idempotency claims, nonces and dedup keys work as designed |
+| S2 | **The custom-entity `integer` type is 32-bit.** Writing `Date.now()` (~1.7e12) fails with `INCORRECT_PROPERTY_TYPE status=400`; inside a transaction it surfaces as `UNPROCESSABLE_ENTITY status=422` | Timestamps are stored as ISO-8601 **strings**, which sort chronologically. The in-memory store enforces the same rule |
+| S3 | A failed transaction condition returns `CONDITIONAL_CHECK_FAILED status=400` ("conditional check … or optimistic locking") | `classifyKvsError` must map this code to CONFLICT. Done in this fix |
+| S4 | **Deployed custom entities cannot be retyped or removed.** Deploy fails with `ENTITY_VALIDATION_ERROR` ("Failed to validate custom entities") and gives no field detail | Entities were renamed (configuration, auditlog, releases, diagnostics). The originals stay declared as unused legacy entities. **Design entity schemas carefully before the first production deploy** |
+| S5 | Plain-key-only transactions work | Confirmed |
+
 ## Still to verify (Phase 1)
 
 - [ ] **On the site:** run Admin → "Run storage self-test" and record the results here. It covers FAIL_IF_EXISTS, a duplicate create, a stale update, and the raw error codes.

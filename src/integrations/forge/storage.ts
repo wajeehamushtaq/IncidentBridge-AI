@@ -49,7 +49,14 @@ export function classifyKvsError(err: unknown): AppError {
   if (err instanceof ForgeKvsAPIError) {
     const code = String(err.code ?? '');
     const status = err.responseDetails?.status;
-    if (status === 409 || status === 412 || /CONDITION|CONFLICT|PRECONDITION|EXISTS/i.test(code)) {
+    // Verified on site: KEY_CONFLICT (409) for FAIL_IF_EXISTS, CONDITIONAL_CHECK_FAILED (400) for transaction conditions.
+    if (
+      code === 'CONDITIONAL_CHECK_FAILED' ||
+      code === 'KEY_CONFLICT' ||
+      status === 409 ||
+      status === 412 ||
+      /CONDITION|CONFLICT|PRECONDITION|EXISTS/i.test(code)
+    ) {
       return new AppError('CONFLICT', 'The record was changed by someone else. Reload and try again.', [
         code,
       ]);
