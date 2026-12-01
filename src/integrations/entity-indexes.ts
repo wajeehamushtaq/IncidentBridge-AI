@@ -55,6 +55,44 @@ export const ENTITY_SCHEMAS: Record<string, EntityDef> = {
   },
 };
 
+/**
+ * Legacy entities that must stay declared exactly as first deployed (Forge refuses removal or retyping).
+ * They are never written: checkEntityValue rejects any write to them.
+ */
+const legacyVersioned = { version: 'integer', updatedAt: 'integer', payload: 'any' } as const;
+export const LEGACY_ENTITY_SCHEMAS: Record<string, EntityDef> = {
+  orgconfig: {
+    attributes: { ...legacyVersioned },
+    indexes: { updatedAt: { partition: [], range: 'updatedAt' } },
+  },
+  audit: {
+    attributes: {
+      at: 'integer',
+      correlationId: 'string',
+      targetId: 'string',
+      action: 'string',
+      outcome: 'string',
+      payload: 'any',
+    },
+    indexes: {
+      'by-correlation-at': { partition: ['correlationId'], range: 'at' },
+      'by-target-at': { partition: ['targetId'], range: 'at' },
+      'by-at': { partition: [], range: 'at' },
+    },
+  },
+  release: {
+    attributes: { ...legacyVersioned, status: 'string', band: 'string', primaryServiceId: 'string' },
+    indexes: {
+      'by-updated': { partition: [], range: 'updatedAt' },
+      'by-status-updated': { partition: ['status'], range: 'updatedAt' },
+    },
+  },
+  selftest: {
+    attributes: { ...legacyVersioned },
+    indexes: { updatedAt: { partition: [], range: 'updatedAt' } },
+  },
+};
+
 export const ENTITY_INDEXES: Record<string, Record<string, IndexDef>> = Object.fromEntries(
   Object.entries(ENTITY_SCHEMAS).map(([name, def]) => [name, def.indexes]),
 );
@@ -64,6 +102,7 @@ const INT32_MAX = 2_147_483_647;
 
 /** Returns violations of the Forge attribute typing rules for one entity value (empty = valid). */
 export function checkEntityValue(entityName: string, value: Record<string, unknown>): string[] {
+  if (LEGACY_ENTITY_SCHEMAS[entityName]) return [`Entity '${entityName}' is legacy and must not be written.`];
   const def = ENTITY_SCHEMAS[entityName];
   if (!def) return [`Unknown entity '${entityName}' (not declared in manifest.yml).`];
   const problems: string[] = [];

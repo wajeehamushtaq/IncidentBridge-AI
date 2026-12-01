@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { checkEntityValue, ENTITY_SCHEMAS } from '../../src/integrations/entity-indexes';
+import {
+  checkEntityValue,
+  ENTITY_SCHEMAS,
+  LEGACY_ENTITY_SCHEMAS,
+} from '../../src/integrations/entity-indexes';
+
+const ALL_SCHEMAS = { ...ENTITY_SCHEMAS, ...LEGACY_ENTITY_SCHEMAS };
 
 interface ManifestEntity {
   name: string;
@@ -18,10 +24,10 @@ const entities = manifest.app.storage.entities;
 
 describe('manifest.yml contract', () => {
   it('declares exactly the entities the code uses, with identical attribute types', () => {
-    expect(entities.map((e) => e.name).sort()).toEqual(Object.keys(ENTITY_SCHEMAS).sort());
+    expect(entities.map((e) => e.name).sort()).toEqual(Object.keys(ALL_SCHEMAS).sort());
     for (const e of entities) {
       const attrs = Object.fromEntries(Object.entries(e.attributes).map(([k, v]) => [k, v.type]));
-      expect(attrs, e.name).toEqual(ENTITY_SCHEMAS[e.name]?.attributes);
+      expect(attrs, e.name).toEqual(ALL_SCHEMAS[e.name]?.attributes);
     }
   });
 
@@ -34,7 +40,7 @@ describe('manifest.yml contract', () => {
             : [i.name, { partition: i.partition ?? [], range: i.range[0] }],
         ),
       );
-      expect(idx, e.name).toEqual(ENTITY_SCHEMAS[e.name]?.indexes);
+      expect(idx, e.name).toEqual(ALL_SCHEMAS[e.name]?.indexes);
     }
   });
 
@@ -62,6 +68,10 @@ describe('entity value type checks (mirror of Forge, verified on site)', () => {
       expect.stringContaining('Data type for property "version" is defined as "integer"'),
     ]);
     expect(checkEntityValue('configuration', { updatedAt: 123 })[0]).toMatch(/"string"/);
+  });
+
+  it('refuses writes to legacy entities', () => {
+    expect(checkEntityValue('orgconfig', { version: 1 })[0]).toMatch(/legacy/);
   });
 
   it('rejects undeclared attributes and entities', () => {

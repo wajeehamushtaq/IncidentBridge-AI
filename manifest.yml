@@ -112,3 +112,78 @@ app:
             type: any
         indexes:
           - updatedAt
+      # ---- Legacy entities (unused) --------------------------------------------------------------
+      # Deployed once on 2026-12-01 with millisecond timestamps in 32-bit `integer` attributes, which
+      # Forge rejects at write time. They never stored data. Forge does not allow removing or retyping
+      # deployed entities, so they stay declared exactly as first deployed. Do not use them in code.
+      - name: orgconfig
+        attributes:
+          version:
+            type: integer
+          updatedAt:
+            type: integer
+          payload:
+            type: any
+        indexes:
+          - updatedAt
+      - name: audit
+        attributes:
+          at:
+            type: integer
+          correlationId:
+            type: string
+          targetId:
+            type: string
+          action:
+            type: string
+          outcome:
+            type: string
+          payload:
+            type: any
+        indexes:
+          - name: by-correlation-at
+            partition:
+              - correlationId
+            range:
+              - at
+          - name: by-target-at
+            partition:
+              - targetId
+            range:
+              - at
+          - name: by-at
+            range:
+              - at
+      - name: release
+        attributes:
+          version:
+            type: integer
+          updatedAt:
+            type: integer
+          payload:
+            type: any
+          status:
+            type: string
+          band:
+            type: string
+          primaryServiceId:
+            type: string
+        indexes:
+          - name: by-updated
+            range:
+              - updatedAt
+          - name: by-status-updated
+            partition:
+              - status
+            range:
+              - updatedAt
+      - name: selftest
+        attributes:
+          version:
+            type: integer
+          updatedAt:
+            type: integer
+          payload:
+            type: any
+        indexes:
+          - updatedAt
