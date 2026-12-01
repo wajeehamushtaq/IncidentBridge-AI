@@ -1,5 +1,5 @@
 # ADR-0004: Optimistic concurrency with version checks inside `kvs.transact()`
-- **Status:** Proposed (must be verified against the KVS transactions API in Phase 1)
+- **Status:** Accepted. Verified on site 2026-12-01: conditional entity transactions work, and stale updates fail with `CONDITIONAL_CHECK_FAILED`. Platform constraint: entity `integer` is 32-bit, so timestamps are ISO strings
 - **Context:** Concurrent approvals and duplicate events must not corrupt state. A transaction supports at most 25 operations, with conditions.
 - **Decision:**
   - Every aggregate has a `version`.

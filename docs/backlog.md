@@ -8,16 +8,16 @@
 | ID | Item | Pri | Est | Spec |
 |---|---|---|---|---|
 | F-1 ☑ | Prerequisite: demo site `one-atlas-uydc` (Rovo TBC on site); Node 24 via nvm | P0 | — | — |
-| F-2 ◐ | Scaffold the Forge app (Custom UI template), manifest with `nodejs24.x`, globalPage and adminPage | P0 | 0.5 | ADR-0002/8 |
+| F-2 ☑ | Scaffold the Forge app (Custom UI template), manifest with `nodejs24.x`, globalPage and adminPage | P0 | 0.5 | ADR-0002/8 |
 | F-3 ☑ | TypeScript strict, ESLint (boundary rules), Prettier, Vitest with coverage thresholds | P0 | 0.5 | test-strategy |
 | F-4 ☑ | GitHub Actions CI: typecheck, lint, tests, gitleaks | P1 | 0.25 | test-strategy |
 | F-5 ☑ | Shared kernel: Result type, errors, ports, Clock, IdGen, ActorContext | P0 | 0.25 | system-architecture |
 | F-6 ☑ | Workflow engine (generic, table-driven). **TDD** | P0 | 0.5 | workflows/* |
 | F-7 ☑ | Permission matrix + authorization service + Jira-admin bootstrap. **TDD** | P0 | 0.5 | administration |
 | F-8 ☑ | Config schema (Zod) + semantic validation + versioned activation | P0 | 0.5 | administration |
-| F-9 ◐ | Forge storage adapters (KVS/CES), transact-based save. **Verify the transactions API** | P0 | 0.5 | ADR-0003/4 |
+| F-9 ☑ | Forge storage adapters (KVS/CES), transact-based save. **Verify the transactions API** | P0 | 0.5 | ADR-0003/4 |
 | F-10 ☑ | Event envelope, registry, outbox, consumer with dedup | P0 | 0.5 | event-architecture |
-| F-11 ☐ | Deploy to the dev site, install, verify `me.get` round trip and `rovo.isEnabled()` | P0 | 0.25 | — |
+| F-11 ☑ | Deploy to the dev site, install, verify `me.get` round trip and `rovo.isEnabled()` | P0 | 0.25 | — |
 
 ## Phase 2 — ReleaseGuard (Dec 1–4, ~4d)
 | ID | Item | Pri | Est |

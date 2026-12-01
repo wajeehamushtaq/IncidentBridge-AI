@@ -8,8 +8,8 @@
 | Phase | Target dates | Status |
 |---|---|---|
 | 0 Specifications | Nov 26–27 | ☑ Done (commit `docs: Phase 0 …`) |
-| 1 Foundation | Nov 28–30 | ◐ Deployed and installed on the dev site (2026-12-01). Awaiting the on-site self-test and Rovo check |
-| 2 ReleaseGuard | Dec 1–4 | ◐ Code complete locally (174 tests). Site demo pending deploy |
+| 1 Foundation | Nov 28–30 | ☑ Verified on site 2026-12-01: 9/9 storage self-test checks pass, configuration v1 activated, identity and roles resolved, Rovo **enabled** |
+| 2 ReleaseGuard | Dec 1–4 | ◐ Deployed. Release flow verified by 181 automated tests; end-to-end Scenario 1 on the site still to be walked through with multiple test users |
 | 3 Incident Intelligence | Dec 5–8 | ☐ |
 | 4 Orchestration + Mitigation | Dec 9–12 | ☐ |
 | 5 Recovery, Audit, Learning | Dec 13–15 | ☐ |

@@ -1,4 +1,3 @@
-import Heading from '@atlaskit/heading';
 import { useState, type CSSProperties } from 'react';
 import { Home } from './Home';
 import { ReleaseCreate } from './ReleaseCreate';
@@ -26,12 +25,8 @@ export function GlobalApp() {
 
   return (
     <main style={{ padding: 24, maxWidth: 1200, display: 'grid', gap: 16 }}>
-      <header>
-        <Heading size="large" as="h1">
-          IncidentBridge AI
-        </Heading>
-        <p>Prevent. Detect. Coordinate. Resolve. Learn.</p>
-      </header>
+      {/* Jira already renders the module title ("IncidentBridge AI") as the page heading. */}
+      <p style={{ color: 'var(--ds-text-subtle, #44546F)' }}>Prevent. Detect. Coordinate. Resolve. Learn.</p>
       <nav
         aria-label="IncidentBridge sections"
         style={{ borderBottom: '1px solid var(--ds-border, #DFE1E6)' }}
