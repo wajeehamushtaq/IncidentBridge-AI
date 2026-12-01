@@ -63,7 +63,10 @@ jobs:
         run: npm run verify
 
       - name: Install Forge CLI
-        run: npm install -g @forge/cli@16
+        run: |
+          npm install -g @forge/cli@16
+          # Required once before non-interactive use; we opt out of usage analytics.
+          forge settings set usage-analytics false
 
       - name: Forge lint
         run: forge lint -e development
