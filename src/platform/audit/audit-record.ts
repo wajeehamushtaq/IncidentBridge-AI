@@ -47,4 +47,4 @@ export const toAuditEntity = (a: AuditRecord) => ({
   outcome: a.outcome,
   payload: a,
 });
-export const AUDIT_ENTITY = 'audit';
+export const AUDIT_ENTITY = 'auditlog';

@@ -56,16 +56,16 @@ describe('manifest.yml contract', () => {
 describe('entity value type checks (mirror of Forge, verified on site)', () => {
   it('rejects millisecond timestamps in integer attributes (the 2026-12-01 site failure)', () => {
     expect(
-      checkEntityValue('orgconfig', { version: 1, updatedAt: '2026-12-01T00:00:00.000Z', payload: {} }),
+      checkEntityValue('configuration', { version: 1, updatedAt: '2026-12-01T00:00:00.000Z', payload: {} }),
     ).toEqual([]);
-    expect(checkEntityValue('release', { version: Date.now() })).toEqual([
+    expect(checkEntityValue('releases', { version: Date.now() })).toEqual([
       expect.stringContaining('Data type for property "version" is defined as "integer"'),
     ]);
-    expect(checkEntityValue('orgconfig', { updatedAt: 123 })[0]).toMatch(/"string"/);
+    expect(checkEntityValue('configuration', { updatedAt: 123 })[0]).toMatch(/"string"/);
   });
 
   it('rejects undeclared attributes and entities', () => {
-    expect(checkEntityValue('release', { extra: 1 })[0]).toMatch(/not a declared attribute/);
+    expect(checkEntityValue('releases', { extra: 1 })[0]).toMatch(/not a declared attribute/);
     expect(checkEntityValue('nope', {})[0]).toMatch(/Unknown entity/);
   });
 });

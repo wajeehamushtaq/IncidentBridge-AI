@@ -172,8 +172,8 @@ describe('concurrency and atomicity (ADR-0004)', () => {
     const actor = await activateFresh();
     await svc.activate(actor, 0);
     await svc.activate(actor, 1);
-    expect((await store.getEntity('orgconfig', 'v1'))?.version).toBe(1);
-    expect((await store.getEntity('orgconfig', 'v2'))?.version).toBe(2);
+    expect((await store.getEntity('configuration', 'v1'))?.version).toBe(1);
+    expect((await store.getEntity('configuration', 'v2'))?.version).toBe(2);
   });
 });
 

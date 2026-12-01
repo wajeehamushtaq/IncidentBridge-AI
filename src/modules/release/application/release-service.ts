@@ -26,7 +26,7 @@ import * as domain from '../domain/release';
 import type { Release, ReleaseEvidence } from '../domain/types';
 import type { JiraIssueLookup, ReliabilityHistory } from './ports';
 
-export const RELEASE_ENTITY = 'release';
+export const RELEASE_ENTITY = 'releases';
 
 export interface ReleaseServiceDeps {
   runner: CommandRunner;

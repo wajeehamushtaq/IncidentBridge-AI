@@ -18,7 +18,7 @@ import { createDefaultConfiguration } from './defaults';
 import type { OrganizationConfiguration } from './schema';
 import { validateConfiguration, type ValidationResult } from './validate';
 
-export const CONFIG_ENTITY = 'orgconfig';
+export const CONFIG_ENTITY = 'configuration';
 const ACTIVE_KEY = 'active';
 const DRAFT_KEY = 'config:draft';
 const MAX_DRAFT_BYTES = 150_000; // well under the 240 KiB KVS value limit

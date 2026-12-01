@@ -41,7 +41,7 @@ app:
   id: ari:cloud:ecosystem::app/ebb52597-53a6-40ee-abfb-68cb18725062
   storage:
     entities:
-      - name: orgconfig
+      - name: configuration
         attributes:
           version:
             type: integer
@@ -51,7 +51,7 @@ app:
             type: any
         indexes:
           - updatedAt
-      - name: audit
+      - name: auditlog
         attributes:
           at:
             type: string
@@ -79,7 +79,7 @@ app:
           - name: by-at
             range:
               - at
-      - name: release
+      - name: releases
         attributes:
           version:
             type: integer
@@ -102,7 +102,7 @@ app:
               - status
             range:
               - updatedAt
-      - name: selftest
+      - name: diagnostics
         attributes:
           version:
             type: integer

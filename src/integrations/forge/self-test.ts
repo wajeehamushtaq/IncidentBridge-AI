@@ -60,7 +60,7 @@ export async function runStorageSelfTest(): Promise<SelfTestCheck[]> {
   const kv = new ForgeKeyValueStore();
   const id = randomUUID();
   const key = `selftest:${id}`;
-  const E = 'selftest';
+  const E = 'diagnostics';
   const entityKeys = [`${id}-a`, `${id}-b`, `${id}-c`, `${id}-d`];
 
   // 1. Conditional create on plain KVS

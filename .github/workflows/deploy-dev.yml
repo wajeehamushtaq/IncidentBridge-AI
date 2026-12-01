@@ -72,7 +72,7 @@ jobs:
         run: forge lint -e development
 
       - name: Forge deploy (development)
-        run: forge deploy -e development --non-interactive
+        run: forge deploy -e development --non-interactive --verbose
 
       - name: Install or upgrade on the development site
         if: ${{ inputs.install }}
