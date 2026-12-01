@@ -70,6 +70,7 @@ Legend:
 
 - 2026-12-01: The on-site self-test found that the Forge entity `integer` type is 32-bit. Timestamps are now ISO strings. Entities were renamed, and the originals were kept as legacy because Forge forbids removing or retyping deployed entities (see platform-verification S2–S4).
 
+- 2026-12-01: The product owner chose to keep the signed ingestion web trigger, accepting the loss of "Runs on Atlassian" eligibility (ADR-0006 addendum). Lint rule `MAJOR_VERSION_RULE` is approved in the deploy workflow.
 - 2026-12-01: ADR-0009 processes ingestion synchronously and idempotently in the web trigger, instead of queueing first.
 - 2026-12-01: Causes are confirmed or rejected by the IC or a service owner, and human decisions survive re-correlation.
 

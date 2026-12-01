@@ -79,10 +79,12 @@ jobs:
           fi
 
       - name: Forge lint
-        run: forge lint -e development --verbose 2>&1 | tee lint.log | grep -E 'error|warning|approval|"rule"|reference|No issues' ; test ${PIPESTATUS[0]} -eq 0
+        # MAJOR_VERSION_RULE: approved by the product owner on 2026-12-01. The signed ingestion web trigger
+        # costs "Runs on Atlassian" eligibility (ADR-0006 addendum).
+        run: forge lint -e development --approve MAJOR_VERSION_RULE
 
       - name: Forge deploy (development)
-        run: forge deploy -e development --non-interactive
+        run: forge deploy -e development --non-interactive --approve MAJOR_VERSION_RULE
 
       - name: Install or upgrade on the development site
         if: ${{ inputs.install }}
