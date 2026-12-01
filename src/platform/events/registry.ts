@@ -8,6 +8,15 @@ import { envelopeSchema, type EventActor, type EventEnvelope } from './envelope'
 
 const releaseRef = { releaseId: z.string().min(1), name: z.string() };
 const band = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
+const incidentRef = { incidentId: z.string().min(1), title: z.string() };
+const severity = z.enum(['P1', 'P2', 'P3', 'P4']);
+const deployment = z.strictObject({
+  deploymentId: z.string(),
+  serviceId: z.string(),
+  releaseId: z.string().nullable(),
+  version: z.string(),
+  unapproved: z.boolean(),
+});
 
 export const EVENT_SCHEMAS = {
   'PolicyActivated@1': z.strictObject({
@@ -40,6 +49,47 @@ export const EVENT_SCHEMAS = {
   'ReleaseApproved@1': z.strictObject({ ...releaseRef, approverAccountIds: z.array(z.string()) }),
   'ReleaseRejected@1': z.strictObject({ ...releaseRef, reason: z.string() }),
   'ReleaseCancelled@1': z.strictObject({ ...releaseRef, reason: z.string() }),
+  'ReleaseDeploymentStateChanged@1': z.strictObject({
+    ...releaseRef,
+    deploymentId: z.string(),
+    from: z.string(),
+    to: z.string(),
+  }),
+
+  // Release Management: deployments (simulated source in the MVP)
+  'DeploymentStarted@1': deployment,
+  'DeploymentCompleted@1': deployment,
+  'DeploymentFailed@1': deployment,
+  'DeploymentRolledBack@1': deployment,
+
+  // Incident Management
+  'MonitoringAlertReceived@1': z.strictObject({
+    incidentId: z.string(),
+    alertId: z.string(),
+    serviceId: z.string(),
+    signal: z.string(),
+    merged: z.boolean(),
+  }),
+  'IncidentDeclared@1': z.strictObject({
+    ...incidentRef,
+    severity,
+    serviceIds: z.array(z.string()),
+    source: z.enum(['MANUAL', 'ALERT']),
+  }),
+  'IncidentTriaged@1': z.strictObject({ ...incidentRef, severity, commanderId: z.string() }),
+  'IncidentInvestigationStarted@1': z.strictObject({ ...incidentRef }),
+  'IncidentEvidenceAdded@1': z.strictObject({ ...incidentRef, evidenceId: z.string(), kind: z.string() }),
+  'IncidentClassified@1': z.strictObject({
+    ...incidentRef,
+    classification: z.string(),
+    hypotheses: z.array(z.strictObject({ id: z.string(), confidence: z.string(), status: z.string() })),
+  }),
+  'IncidentCauseDecided@1': z.strictObject({
+    ...incidentRef,
+    causeId: z.string(),
+    decision: z.enum(['CONFIRMED', 'REJECTED']),
+  }),
+  'IncidentClosed@1': z.strictObject({ ...incidentRef, reason: z.string() }),
 } as const;
 
 export type EventKey = keyof typeof EVENT_SCHEMAS;

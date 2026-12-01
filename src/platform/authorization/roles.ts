@@ -30,3 +30,12 @@ export interface ActorContext {
 
 /** Every role except VIEWER can act as a responder. */
 export const RESPONDER_ROLES: readonly Role[] = ROLES.filter((r) => r !== 'VIEWER');
+
+/** Identity used for HMAC-authenticated simulator/monitoring ingestion. It holds no roles: ingestion is authorized by signature. */
+export const SIMULATOR_ACTOR: ActorContext = {
+  accountId: 'system:simulator',
+  roles: new Set(),
+  teamIds: [],
+  isJiraAdmin: false,
+  bootstrap: false,
+};

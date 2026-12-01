@@ -1,4 +1,5 @@
 /** Composition root: wires the Forge adapters into application services. A new instance is built per invocation. */
+import { IncidentService } from '../../modules/incident/application/incident-service';
 import { ReleaseService } from '../../modules/release/application/release-service';
 import { KvReliabilityHistory } from '../../modules/risk/application/history-store';
 import { CommandRunner } from '../../platform/application/command-runner';
@@ -30,7 +31,8 @@ export function createAppServices() {
     ids,
   });
   const demo = new DemoService({ runner, kv, config });
-  return { store, kv, publisher, identity, config, releases, demo, clock, ids };
+  const incidents = new IncidentService({ runner, store, query, kv, config, clock, ids });
+  return { store, kv, publisher, identity, config, releases, incidents, demo, clock, ids };
 }
 
 export type AppServices = ReturnType<typeof createAppServices>;

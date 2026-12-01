@@ -79,6 +79,12 @@ export function createDefaultConfiguration(input: {
       P4: ['MONITORING_HEALTHY'],
     },
     postmortemRequiredFor: ['P1', 'P2'],
+    severityRules: [
+      { when: { signals: ['error_rate', 'availability'], maxTier: 1, customerFacing: true }, severity: 'P1' },
+      { when: { maxTier: 1 }, severity: 'P2' },
+      { when: { signals: ['infra'] }, severity: 'P2' },
+    ],
+    defaultSeverity: 'P3',
     windows: { dedupMinutes: 60, correlationMinutes: 120, monitoringMinutes: 60 },
     tags: ['db-connection', 'config-change', 'capacity', 'third-party', 'deployment'],
   };

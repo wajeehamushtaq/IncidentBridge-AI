@@ -227,3 +227,22 @@ describe('evidence submitter rules', () => {
     expect(() => assertMaySubmitEvidence(r, 'LOAD_TEST', { accountId: 'qa-1', roles: ['QA'] })).not.toThrow();
   });
 });
+
+describe('deployment phases (docs/workflows/release.md)', () => {
+  it('APPROVED -> DEPLOYING -> MONITORING, failure and rollback paths', async () => {
+    const { applyDeploymentPhase } = await import('../../../../src/modules/release/domain/release');
+    const approved = approve(awaiting(), approver('rm-1', ['RELEASE_MANAGER']));
+    const deploying = applyDeploymentPhase(approved, 'STARTED', NOW)!;
+    expect(deploying.status).toBe('DEPLOYING');
+    expect(applyDeploymentPhase(deploying, 'COMPLETED', NOW)?.status).toBe('MONITORING');
+    const failed = applyDeploymentPhase(deploying, 'FAILED', NOW)!;
+    expect(failed.status).toBe('FAILED');
+    expect(applyDeploymentPhase(failed, 'ROLLED_BACK', NOW)?.status).toBe('ROLLED_BACK');
+  });
+
+  it('a deployment of an unapproved release does not move it', async () => {
+    const { applyDeploymentPhase } = await import('../../../../src/modules/release/domain/release');
+    expect(applyDeploymentPhase(draft(), 'STARTED', NOW)).toBeNull();
+    expect(applyDeploymentPhase(awaiting(), 'COMPLETED', NOW)).toBeNull();
+  });
+});

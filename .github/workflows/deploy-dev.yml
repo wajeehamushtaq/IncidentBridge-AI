@@ -68,6 +68,16 @@ jobs:
           # Required once before non-interactive use; we opt out of usage analytics.
           forge settings set usage-analytics false
 
+      - name: Configure ingestion signing secret (if provided)
+        env:
+          INGEST_HMAC_SECRET: ${{ secrets.INGEST_HMAC_SECRET }}
+        run: |
+          if [ -n "$INGEST_HMAC_SECRET" ]; then
+            printf '%s' "$INGEST_HMAC_SECRET" | forge variables set --encrypt --read-secret-value -e development INGEST_HMAC_SECRET
+          else
+            echo "::warning::INGEST_HMAC_SECRET is not set; the ingestion web trigger will answer 503 (fail closed)."
+          fi
+
       - name: Forge lint
         run: forge lint -e development
 
@@ -82,3 +92,7 @@ jobs:
           else
             forge install -e development --site "$FORGE_SITE" --product jira --confirm-scopes --non-interactive
           fi
+
+      - name: Show ingestion web trigger URL
+        if: ${{ inputs.install }}
+        run: forge webtrigger create -f ingest -s "$FORGE_SITE" -p jira -e development --non-interactive || true

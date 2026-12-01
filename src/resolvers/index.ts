@@ -105,6 +105,40 @@ define('release.cancel', (i, actor, svc) =>
   svc.releases.cancel(actor, i.releaseId, i.expectedVersion, i.reason),
 );
 
+define('release.deployments', async (i, actor, svc) => {
+  assertAuthorized(actor, 'release.get');
+  return svc.incidents.deploymentsForRelease(i.releaseId);
+});
+
+// ---------- Incident Intelligence ----------
+define('incident.formOptions', (_i, actor, svc) => svc.incidents.formOptions(actor));
+define('incident.list', (i, actor, svc) =>
+  svc.incidents.list(actor, {
+    openOnly: i.openOnly,
+    limit: i.limit,
+    ...(i.status ? { status: i.status } : {}),
+    ...(i.cursor ? { cursor: i.cursor } : {}),
+  }),
+);
+define('incident.get', (i, actor, svc) => svc.incidents.get(actor, i.incidentId));
+define('incident.timeline', (i, actor, svc) => svc.incidents.timeline(actor, i.incidentId));
+define('incident.declare', (i, actor, svc) => svc.incidents.declare(actor, i));
+define('incident.triage', (i, actor, svc) =>
+  svc.incidents.triage(actor, i.incidentId, i.expectedVersion, i.severity, i.commanderAccountId),
+);
+define('incident.startInvestigation', (i, actor, svc) =>
+  svc.incidents.startInvestigation(actor, i.incidentId, i.expectedVersion),
+);
+define('incident.addEvidence', (i, actor, svc) =>
+  svc.incidents.addEvidence(actor, i.incidentId, i.expectedVersion, i.evidence),
+);
+define('incident.decideCause', (i, actor, svc) =>
+  svc.incidents.decideCause(actor, i.incidentId, i.expectedVersion, i.causeId, i.decision, i.note),
+);
+define('incident.dismiss', (i, actor, svc) =>
+  svc.incidents.dismiss(actor, i.incidentId, i.expectedVersion, i.reason),
+);
+
 define('ops.selfTest', async (_i, actor) => {
   assertAuthorized(actor, 'ops.selfTest');
   return { checks: await runStorageSelfTest() };

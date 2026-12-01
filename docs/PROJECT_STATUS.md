@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-01. **Current phase:** 2 (ReleaseGuard). The code is complete and tested locally. **Site deployment goes through GitHub Actions** and waits on two repository secrets (see Blockers).
+**Last updated:** 2026-12-01. **Current phase:** 3 (Incident Intelligence). The code is complete and tested locally (248 tests), and deployment goes through CI. Signed ingestion on the site needs the `INGEST_HMAC_SECRET` repository secret.
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -10,7 +10,7 @@
 | 0 Specifications | Nov 26–27 | ☑ Done (commit `docs: Phase 0 …`) |
 | 1 Foundation | Nov 28–30 | ☑ Verified on site 2026-12-01: 9/9 storage self-test checks pass, configuration v1 activated, identity and roles resolved, Rovo **enabled** |
 | 2 ReleaseGuard | Dec 1–4 | ◐ Deployed. Release flow verified by 181 automated tests; end-to-end Scenario 1 on the site still to be walked through with multiple test users |
-| 3 Incident Intelligence | Dec 5–8 | ☐ |
+| 3 Incident Intelligence | Dec 5–8 | ◐ Code complete (248 tests, including the simulator-to-ingestion contract test). On-site check waits on the ingestion secret |
 | 4 Orchestration + Mitigation | Dec 9–12 | ☐ |
 | 5 Recovery, Audit, Learning | Dec 13–15 | ☐ |
 | 6 Rovo | Dec 16–17 | ☐ |
@@ -37,7 +37,11 @@ Legend:
 | Release workspace UI (list + filter, create form, detail with factors/gates/missing evidence/warnings/approvals/evidence/timeline) | Implemented (local), builds |
 | NexaWork configuration template + demo incident-history seed (synthetic, demoMode only) | Implemented (local) |
 | Manual GitHub Actions deploy to development (`deploy-dev.yml`) | Implemented. Probe run 46587820885: all Atlassian endpoints returned 200 from GitHub |
-| Modules B–H, Rovo agent | Planned |
+| Incident Intelligence: manual declaration, signed ingestion (HMAC, timestamp window, nonce replay protection, fail closed), alert dedup and merge, severity rules, affected services, deployment correlation (hypotheses only), classification incl. insufficient evidence, evidence ranking, cause confirm/reject by IC or owner, dismissal, timeline | Implemented (local) |
+| Deployment events change release state (APPROVED to DEPLOYING to MONITORING, FAILED, ROLLED_BACK); unapproved deployments flagged | Implemented (local) |
+| Incident workspace UI and release deployment timeline | Implemented (local), builds |
+| Event simulator (`scripts/simulate.mts`, local or the `simulate.yml` workflow) | **Simulated** source, implemented |
+| Modules C–H, Rovo agent | Planned |
 | Monitoring/CI/QA sources | Planned as **Simulated** (signed simulator, Phase 3) |
 | Outbox redelivery (scheduled reconciler) | Planned (Phase 4, backlog C-3) |
 | Confluence publishing | Deferred (stretch) |
@@ -66,7 +70,13 @@ Legend:
 
 - 2026-12-01: The on-site self-test found that the Forge entity `integer` type is 32-bit. Timestamps are now ISO strings. Entities were renamed, and the originals were kept as legacy because Forge forbids removing or retyping deployed entities (see platform-verification S2–S4).
 
+- 2026-12-01: ADR-0009 processes ingestion synchronously and idempotently in the web trigger, instead of queueing first.
+- 2026-12-01: Causes are confirmed or rejected by the IC or a service owner, and human decisions survive re-correlation.
+
 ## Known limitations
+- Ingestion bursts are bounded by platform rate limits (no buffering queue in front of processing, ADR-0009).
+- Evidence-ranking constants are fixed in code, not configurable (MVP).
+- Jira-event-based incident detection (B-8) is deferred.
 - Four legacy custom entities (orgconfig, audit, release, selftest) stay declared but unused (S4).
 - Phase 2 has no Playwright UI e2e tests yet. The release flow is covered by integration tests against in-memory adapters. UI e2e with a mocked bridge is planned for Phase 7.
 - Recurrence history in Phase 2 comes only from the demo seed. Real postmortems feed it in Phase 5.

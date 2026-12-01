@@ -84,8 +84,9 @@ export function Home() {
 
           <SectionMessage appearance="discovery" title="Build status">
             <p>
-              Implemented: configuration, authorization, and ReleaseGuard (release risk assessment, policy
-              gates, approvals). Planned: incident, response, recovery and learning workspaces.
+              Implemented: configuration, authorization, ReleaseGuard (risk, gates, approvals) and Incident
+              Intelligence (signed alert ingestion, dedup, deployment correlation, evidence ranking). Planned:
+              response tasks, mitigation, recovery and learning.
             </p>
           </SectionMessage>
         </section>

@@ -171,6 +171,26 @@ When Claude installs the app, Atlassian may ask you to **approve its permissions
    3. Click **Run storage self-test** and send Claude the results.
 3. **Main app:** **Apps** menu (top bar) → **IncidentBridge AI**.
 
+## Part 7: Turn on signed event ingestion (simulator), one time
+
+**Why:** monitoring alerts and deployments reach IncidentBridge through a web address (a "web trigger"). Forge does not check who calls it, so every request must be signed with a shared secret (HMAC). Without the secret, the app refuses all events (it fails closed).
+
+1. In the project folder, generate a random secret and store it **without ever printing it**:
+   ```bash
+   S=$(openssl rand -hex 32)
+   printf '%s' "$S" | gh secret set INGEST_HMAC_SECRET
+   printf 'INGEST_HMAC_SECRET=%s\n' "$S" > .env.simulator
+   unset S
+   ```
+   - The first line generates the secret.
+   - The second stores it in GitHub. The deploy workflow copies it into Forge as an encrypted variable.
+   - The third keeps a local copy for running the simulator from your Mac. `.env*` files are git-ignored.
+2. Tell Claude "ingestion secret added". Claude redeploys and gives you the ingestion URL.
+3. Run a scenario from GitHub, which works even though your network blocks Atlassian hosts:
+   1. Open https://github.com/wajeehamushtaq/IncidentBridge-AI/actions/workflows/simulate.yml.
+   2. Click **Run workflow**, pick a scenario (start with **scenario2**), then click **Run workflow** again.
+   3. After about a minute, open IncidentBridge → **Incidents**.
+
 ## What to send back to Claude
 
 | Item | Example |

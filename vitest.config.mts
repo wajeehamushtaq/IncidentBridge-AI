@@ -7,7 +7,13 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/index.ts', 'src/integrations/forge/**', 'src/resolvers/**', 'src/triggers/**'],
+      exclude: [
+        'src/index.ts',
+        'scripts/**',
+        'src/integrations/forge/**',
+        'src/resolvers/**',
+        'src/triggers/**',
+      ],
       reporter: ['text', 'json-summary', 'html'],
       thresholds: {
         lines: 75,
@@ -18,6 +24,8 @@ export default defineConfig({
         'src/platform/policy/**': { branches: 90, lines: 90 },
         'src/modules/risk/domain/**': { branches: 90, lines: 90 },
         'src/modules/release/domain/**': { branches: 90, lines: 90 },
+        'src/modules/incident/domain/**': { branches: 90, lines: 90 },
+        'src/platform/ingestion/**': { branches: 90, lines: 90 },
       },
     },
   },

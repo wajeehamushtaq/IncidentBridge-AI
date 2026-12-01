@@ -35,6 +35,8 @@ export const PERMISSIONS = {
   'incident.get': { roles: ALL },
   'incident.declare': { roles: RESPONDER_ROLES },
   'incident.triage': { roles: ['INCIDENT_COMMANDER', 'OPS'] },
+  'incident.startInvestigation': { roles: ['INCIDENT_COMMANDER', 'OPS'] },
+  'incident.dismiss': { roles: ['INCIDENT_COMMANDER'] },
   'incident.addEvidence': { roles: RESPONDER_ROLES },
   'incident.confirmCause': { roles: ['INCIDENT_COMMANDER', 'DEVELOPER', 'DEVOPS'] },
   'incident.rejectCause': { roles: ['INCIDENT_COMMANDER', 'DEVELOPER', 'DEVOPS'] },

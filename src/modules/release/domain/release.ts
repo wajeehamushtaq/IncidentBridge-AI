@@ -220,3 +220,24 @@ export function cancel(release: Release, actorId: string, reason: string, now: D
     updatedAt: now.toISOString(),
   };
 }
+
+/**
+ * Applies a deployment phase to a release (docs/workflows/release.md).
+ * Returns null when the phase does not change the release state. An unapproved deployment does NOT move the release
+ * (the deployment record keeps `unapproved = true` as a governance signal instead).
+ */
+export function applyDeploymentPhase(
+  release: Release,
+  phase: 'STARTED' | 'COMPLETED' | 'FAILED' | 'ROLLED_BACK',
+  now: Date,
+): Release | null {
+  const command: Record<typeof phase, ReleaseCommand> = {
+    STARTED: 'deploymentStarted',
+    COMPLETED: 'deploymentCompleted',
+    FAILED: 'deploymentFailed',
+    ROLLED_BACK: 'rollbackRecorded',
+  };
+  const t = resolveTransition(releaseMachine, release.status, command[phase]);
+  if (!t.ok) return null;
+  return { ...release, status: t.data.to, updatedAt: now.toISOString() };
+}

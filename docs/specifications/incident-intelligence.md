@@ -26,6 +26,46 @@
 - `sourceReliability`: SIMULATOR monitoring 0.9, QA 0.9, USER note 0.6, JIRA 0.7. All are configurable.
 - Ties are broken by `observedAt` desc, then `id`, which keeps the order deterministic.
 
+## Implementation decisions (Phase 3)
+
+These details were settled during implementation. Tests cover each one.
+
+**Hypothesis scoring (deterministic):**
+- Deployment confidence scores: HIGH = 3, MEDIUM = 2, LOW = 1.
+- Infrastructure: 2 per INFRA_EVENT evidence item, plus 1 for an `infra` alert signal.
+- Third party: 2 per VENDOR_STATUS item.
+- Each evidence *stance* (supports or contradicts) adds or subtracts 1 for every cause of that type.
+
+**Classification rules:**
+- A human-CONFIRMED cause decides the classification.
+- Otherwise, the best type with a score above 0 wins.
+- When two types share the top score, the result is INSUFFICIENT_EVIDENCE (contradictory evidence).
+- With no positive hypothesis, the result is INSUFFICIENT_EVIDENCE, or UNKNOWN when non-alert evidence exists but matches no pattern.
+- REJECTED causes are excluded.
+
+**Human decisions:** they survive re-correlation, because causes have stable ids (`deployment:{id}`, `infrastructure`, `third-party`).
+
+**Who may confirm or reject a cause:** the incident commander, or an owner (in the service registry) of an observed service.
+
+**Ingestion and dedup:**
+- Delivery dedup uses `ingest:{source}:{id}`.
+- Re-firings of the same alert are merged through the pointer `dedup:incident:{dedupKey}`, which lives for the dedup window. The alert count and alert list grow, but evidence is added only once.
+- When concurrent first alerts arrive, one claims the pointer and the others back off and merge. A pointer abandoned by a crashed creator is taken over.
+- A closed incident is never re-opened by an alert: a new incident is created instead.
+
+**Out-of-order events:** a COMPLETED deployment re-correlates open incidents on that service and its dependents. Up to 10 incidents are updated, and the fresh deployment is passed in directly because index queries are eventually consistent.
+
+**Unapproved deployments:** a deployment whose release was not APPROVED when it started, or is not registered, is flagged `unapproved` (governance signal). It does not move the release's state.
+
+**Severity:** taken from `severityRules` in the configuration (first match wins), otherwise `defaultSeverity`.
+
+**Evidence ranking constants:**
+- recency: 1.0 within 15 minutes, falling linearly to 0.2 at 6 hours;
+- relevance: 1.0 for the same service, 0.6 for an affected service or dependency, 0.3 otherwise;
+- reliability: SIMULATOR 0.9, JIRA 0.7, USER 0.6, and 0.9 for QA results.
+
+These constants are code, not configuration, in the MVP.
+
 ## Acceptance criteria
 See `../workflows/incident.md` for the dedup, correlation and infrastructure scenarios. In addition:
 - **Given** two pieces of evidence pointing to different causes with equal weight, **When** classified, **Then** the classification is INSUFFICIENT_EVIDENCE and both hypotheses are listed with their contradicting evidence.

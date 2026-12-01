@@ -91,6 +91,9 @@ sequenceDiagram
 | PostmortemPublished | learning | prevention tasks in Jira; recurrence index update | postmortemId |
 | PreventiveActionCreated / Completed | learning / reconcile | risk enrichment index | actionId+status |
 | PolicyActivated | policy.activate | config cache bust; audit | policyId+version |
+| IncidentClassified | incident commands / ingestion / recorrelate | audit, dashboards; Rovo context (Phase 6) | incidentId+version |
+| IncidentInvestigationStarted, IncidentCauseDecided | incident commands | audit | incidentId+version |
+| DeploymentRolledBack, ReleaseDeploymentStateChanged | ingestion (DeploymentEvent) | release state; audit | deploymentId+version |
 
 ## 4. Failure behaviour summary
 

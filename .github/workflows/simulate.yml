@@ -1,0 +1,48 @@
+name: Simulate events (development)
+
+# Sends SIMULATED, HMAC-signed events to the development installation (synthetic data only).
+# Useful when the local network cannot reach Atlassian hosts. Requires secrets:
+# FORGE_EMAIL, FORGE_API_TOKEN (to look up the web trigger URL) and INGEST_HMAC_SECRET.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Simulator command
+        type: choice
+        options: [scenario2, scenario3, scenario4, scenario6, health, bad-signature, replay]
+        default: scenario2
+      release:
+        description: Optional release id for scenario2 (links the deployment to a release)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+      INGEST_HMAC_SECRET: ${{ secrets.INGEST_HMAC_SECRET }}
+      FORGE_SITE: one-atlas-uydc.atlassian.net
+      FORGE_NON_INTERACTIVE: 'on'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install Forge CLI
+        run: |
+          npm install -g @forge/cli@16
+          forge settings set usage-analytics false
+      - name: Resolve web trigger URL
+        run: |
+          url=$(forge webtrigger create -f ingest -s "$FORGE_SITE" -p jira -e development --non-interactive 2>/dev/null | grep -Eo 'https://[^ ]+' | tail -1)
+          if [ -z "$url" ]; then echo "::error::Could not resolve the web trigger URL"; exit 1; fi
+          echo "INGEST_URL=$url" >> "$GITHUB_ENV"
+      - name: Run simulator
+        run: node scripts/simulate.mts "${{ inputs.scenario }}" ${{ inputs.release && format('--release {0}', inputs.release) || '' }}

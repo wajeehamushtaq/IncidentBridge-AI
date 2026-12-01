@@ -10,5 +10,6 @@
 | [0006](0006-hmac-webtrigger.md) | HMAC-signed web trigger | Accepted |
 | [0007](0007-rovo-read-only-advisor.md) | Rovo as a read-only advisor | Accepted |
 | [0008](0008-node24-runtime.md) | Node 24 runtime | Accepted |
+| [0009](0009-synchronous-idempotent-ingestion.md) | Synchronous, idempotent ingestion in the web trigger | Accepted |
 
 Template: Status / Context / Decision / Consequences. Never edit an accepted ADR. Write a new ADR that supersedes it.

@@ -3,6 +3,7 @@
  * Every input is strict: unknown fields such as `roles`, `accountId` or `force` are rejected.
  */
 import { z } from 'zod';
+import { INCIDENT_INPUTS } from './incident';
 import { RELEASE_INPUTS } from './release';
 
 export const emptyInput = z.strictObject({});
@@ -17,6 +18,8 @@ export const RESOLVER_INPUTS = {
   'config.loadTemplate': z.strictObject({ template: z.enum(['nexawork']) }),
   'demo.seedHistory': emptyInput,
   ...RELEASE_INPUTS,
+  ...INCIDENT_INPUTS,
+  'release.deployments': z.strictObject({ releaseId: z.string().min(1).max(64) }),
 } as const;
 
 export type ResolverName = keyof typeof RESOLVER_INPUTS;

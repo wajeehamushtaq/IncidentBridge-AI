@@ -62,7 +62,7 @@ export interface ReleaseSummary {
   version: number;
 }
 
-const toRecord = (r: Release): EntityRecord<Release> => ({
+export const toReleaseRecord = (r: Release): EntityRecord<Release> => ({
   version: r.version,
   updatedAt: r.updatedAt,
   payload: r,
@@ -439,7 +439,7 @@ export class ReleaseService {
     return {
       entityName: RELEASE_ENTITY,
       key: release.id,
-      record: toRecord(release),
+      record: toReleaseRecord(release),
       expectedVersion: previousVersion,
     };
   }

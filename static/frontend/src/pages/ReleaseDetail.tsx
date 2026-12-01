@@ -16,6 +16,7 @@ import {
   type RiskAssessment,
 } from '../release-types';
 import { card, grid2, linkButton, muted, row, select, table, td, th } from '../styles';
+import type { DeploymentRecord } from '../incident-types';
 import { useResource } from '../useResource';
 
 const yesNo = (v: boolean | null) => (v === null ? 'Not declared' : v ? 'Yes' : 'No');
@@ -251,6 +252,36 @@ function Timeline({ releaseId, version }: { releaseId: string; version: number }
   );
 }
 
+function Deployments({ releaseId, version }: { releaseId: string; version: number }) {
+  const [items, reload] = useResource(() => call<DeploymentRecord[]>('release.deployments', { releaseId }));
+  useEffect(reload, [version, reload]);
+  return (
+    <section style={card} aria-labelledby="dep-h">
+      <Heading size="small" as="h3" id="dep-h">
+        Deployment timeline
+      </Heading>
+      {items.status === 'loading' && <Loading label="Loading deployments…" />}
+      {items.status === 'error' && <ErrorState error={items.error} onRetry={reload} />}
+      {items.status === 'ready' && items.data.length === 0 && (
+        <p style={muted}>No deployments recorded for this release.</p>
+      )}
+      {items.status === 'ready' && items.data.length > 0 && (
+        <ul>
+          {items.data.map((d) => (
+            <li key={d.deploymentId}>
+              <strong>{d.version}</strong> on {d.serviceId}: {d.phase}
+              {d.startedAt && ` · started ${new Date(d.startedAt).toLocaleString()}`}
+              {d.completedAt && ` · completed ${new Date(d.completedAt).toLocaleString()}`}{' '}
+              {d.unapproved && <Lozenge appearance="removed">deployed without approval</Lozenge>}{' '}
+              <Lozenge>simulated source</Lozenge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function ReleaseDetail({ releaseId, onBack }: { releaseId: string; onBack: () => void }) {
   const [state, reload] = useResource(() => call<ReleaseView>('release.get', { releaseId }));
   const [view, setView] = useState<ReleaseView | null>(null);
@@ -476,6 +507,8 @@ export function ReleaseDetail({ releaseId, onBack }: { releaseId: string; onBack
         </section>
         {can('addEvidence') && <EvidenceForm view={view} onDone={setView} />}
       </div>
+
+      <Deployments releaseId={r.id} version={r.version} />
 
       <section style={card} aria-labelledby="tl-h">
         <Heading size="small" as="h3" id="tl-h">

@@ -22,6 +22,8 @@ const AUDITED_REFUSALS: ReadonlySet<ErrorCode> = new Set([
 
 export interface CommandMeta {
   actor: ActorContext;
+  /** 'simulator' / 'system' for authenticated non-human sources (audit + event actor type). Default 'user'. */
+  actorType?: 'user' | 'system' | 'simulator';
   action: string;
   targetType: string;
   targetId: string;
@@ -61,7 +63,7 @@ export class CommandRunner {
     }
 
     const now = clock.now();
-    const actor = { type: 'user' as const, accountId: meta.actor.accountId };
+    const actor = { type: meta.actorType ?? ('user' as const), accountId: meta.actor.accountId };
     const events = outcome.events.map((e) =>
       createEvent({ ...e, correlationId: meta.correlationId, actor } as AnyNewEvent, ids.next(), now),
     );
@@ -90,7 +92,7 @@ export class CommandRunner {
   ) {
     return createAuditRecord(
       {
-        actor: { type: 'user', accountId: meta.actor.accountId },
+        actor: { type: meta.actorType ?? 'user', accountId: meta.actor.accountId },
         action: meta.action,
         targetType: meta.targetType,
         targetId: meta.targetId,

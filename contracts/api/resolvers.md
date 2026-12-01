@@ -63,17 +63,23 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: { code: ErrorCode; 
   "source": "SIMULATOR", "id": "<sender-unique id>", "occurredAt": "<ISO>", "data": { ... } }
 ```
 
-| type | data |
-|---|---|
-| MonitoringAlert | `{alertId, fingerprint?, service, signal: "error_rate"|"latency"|"availability"|"infra", value, threshold, status: "FIRING"|"RESOLVED", summary}` |
-| DeploymentEvent | `{deploymentId, releaseId?, service, phase: "STARTED"|"COMPLETED"|"FAILED"|"ROLLED_BACK", version}` |
-| QaResult | `{suiteId, releaseId?, incidentId?, kind: "REGRESSION"|"LOAD_TEST"|"SMOKE", passed, total, failed, url?}` |
-| MitigationResult | `{mitigationId, outcome: "SUCCESS"|"FAILURE", summary}` |
-| HealthSignal | `{service, healthy, observedAt}` |
+| type | data | Status |
+|---|---|---|
+| MonitoringAlert | `{alertId, fingerprint?, service, signal: "error_rate"\|"latency"\|"availability"\|"infra", value, threshold, status: "FIRING"\|"RESOLVED", summary}` | Implemented (Phase 3) |
+| DeploymentEvent | `{deploymentId, releaseId?, service, phase: "STARTED"\|"COMPLETED"\|"FAILED"\|"ROLLED_BACK", version}` | Implemented (Phase 3) |
+| HealthSignal | `{service, healthy, summary?}` | Implemented (Phase 3). Attached as evidence to open incidents |
+| EvidenceEvent | `{service, kind: "INFRA_EVENT"\|"VENDOR_STATUS"\|"METRIC"\|"LOG_EXCERPT", summary}` | Implemented (Phase 3) |
+| QaResult, MitigationResult | — | Planned (Phases 4–5). Rejected with 400 today |
+
+Envelope: `{schemaVersion: 1, type, source: "SIMULATOR", id (sender-unique, used for dedup), occurredAt, data}`. Strict: unknown fields are rejected.
 
 **Responses:**
-- `202 {"accepted":true,"id"}`
-- `200 {"duplicate":true}`
-- `400 {"error":"VALIDATION_ERROR"}` (generic, with no field echo for unauthenticated callers)
-- `401`
-- `413`
+- `202 {"status":"accepted", "type", "incidentId"?, "merged"?}`
+- `200 {"status":"duplicate"|"ignored", ...}`
+- `400 {"error":"VALIDATION_ERROR", "issues":[...]}`. Issues are returned only after authentication succeeds.
+- `401 {"error":"UNAUTHENTICATED"}` for a bad signature, a stale timestamp or a replayed nonce. The failure is audited.
+- `405`, `413`, `503 {"error":"NOT_CONFIGURED"}` (no signing secret, fail closed)
+- `409 {"error":"NOT_CONFIGURED"}` when no configuration is active
+- `500 {"error":"RETRY"}`
+
+Processing is synchronous and idempotent (ADR-0009).

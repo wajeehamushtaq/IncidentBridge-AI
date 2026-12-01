@@ -1,0 +1,110 @@
+/** Incident Management domain types (docs/architecture/domain-model.md, docs/specifications/incident-intelligence.md). */
+import type { AlertSignal, Severity } from '../../../platform/configuration/schema';
+import type { IncidentState } from '../../../platform/workflow/machines';
+
+export const INCIDENT_EVIDENCE_KINDS = [
+  'ALERT',
+  'DEPLOYMENT',
+  'METRIC',
+  'LOG_EXCERPT',
+  'INFRA_EVENT',
+  'VENDOR_STATUS',
+  'HEALTH_SIGNAL',
+  'QA_RESULT',
+  'MANUAL_NOTE',
+] as const;
+export type IncidentEvidenceKind = (typeof INCIDENT_EVIDENCE_KINDS)[number];
+
+export const HYPOTHESIS_TYPES = ['DEPLOYMENT', 'INFRASTRUCTURE', 'THIRD_PARTY'] as const;
+export type HypothesisType = (typeof HYPOTHESIS_TYPES)[number];
+
+export type Classification =
+  'DEPLOYMENT_CORRELATED' | 'INFRASTRUCTURE' | 'THIRD_PARTY' | 'UNKNOWN' | 'INSUFFICIENT_EVIDENCE';
+
+export interface EvidenceStance {
+  hypothesis: HypothesisType;
+  direction: 'SUPPORTS' | 'CONTRADICTS';
+}
+
+export interface IncidentEvidence {
+  id: string;
+  kind: IncidentEvidenceKind;
+  source: 'SIMULATOR' | 'USER' | 'JIRA';
+  /** Sanitized, untrusted text. Always rendered as text and never interpreted. */
+  summary: string;
+  serviceId: string | null;
+  observedAt: string;
+  submittedBy: string;
+  /** Optional explicit stance, e.g. "this log contradicts the deployment hypothesis". */
+  stance?: EvidenceStance;
+  /** Reference to a domain object, e.g. a deployment id. */
+  ref?: string;
+}
+
+export interface AlertRecord {
+  alertId: string;
+  signal: AlertSignal;
+  serviceId: string;
+  value: number;
+  threshold: number;
+  summary: string;
+  receivedAt: string;
+}
+
+export interface SuspectedCause {
+  /** Stable id: `deployment:{deploymentId}`, `infrastructure` or `third-party`. */
+  id: string;
+  type: HypothesisType;
+  ref: string | null;
+  title: string;
+  confidence: 'LOW' | 'MEDIUM' | 'HIGH';
+  /** HYPOTHESIS until a human confirms or rejects it (CLAUDE.md rule 11). */
+  status: 'HYPOTHESIS' | 'CONFIRMED' | 'REJECTED';
+  score: number;
+  supportingEvidence: string[];
+  contradictingEvidence: string[];
+  decidedBy?: string;
+  decisionNote?: string;
+}
+
+export interface DeploymentRecord {
+  deploymentId: string;
+  releaseId: string | null;
+  serviceId: string;
+  version: string;
+  phase: 'STARTED' | 'COMPLETED' | 'FAILED' | 'ROLLED_BACK';
+  startedAt: string | null;
+  completedAt: string | null;
+  /** True when the release was not APPROVED at deploy time (governance signal). */
+  unapproved: boolean;
+  source: 'SIMULATOR';
+}
+
+export interface Incident {
+  id: string;
+  title: string;
+  description: string;
+  severity: Severity;
+  status: IncidentState;
+  /** Services where the problem was observed. */
+  serviceIds: string[];
+  /** Observed services plus registered services that depend on them (impact). */
+  affectedServiceIds: string[];
+  source: 'MANUAL' | 'ALERT';
+  dedupKey: string | null;
+  alertCount: number;
+  alerts: AlertRecord[];
+  evidence: IncidentEvidence[];
+  suspectedCauses: SuspectedCause[];
+  classification: Classification;
+  classificationReasons: string[];
+  commanderId: string | null;
+  businessImpact: { tier: number | null; customerFacing: boolean | null; note: string };
+  detectedAt: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  closedAt: string | null;
+  reopenCount: number;
+  version: number;
+}

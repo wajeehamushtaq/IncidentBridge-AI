@@ -33,13 +33,13 @@
 ## Phase 3 — Incident Intelligence (Dec 5–8, ~4d)
 | ID | Item | Pri | Est |
 |---|---|---|---|
-| B-1 | Incident aggregate + transitions. **TDD** | P0 | 0.5 |
-| B-2 | Ingestion web trigger: HMAC, nonce, Zod | P0 | 0.5 |
-| B-3 | Dedup + merge | P0 | 0.5 |
-| B-4 | Deployment correlation + classification + evidence ranking. **TDD** | P0 | 1 |
-| B-5 | Simulator script | P0 | 0.25 |
-| B-6 | Incident workspace UI | P0 | 1 |
-| B-7 | Deployment events update release state (DEPLOYING/MONITORING) | P1 | 0.25 |
+| B-1 ☑ | Incident aggregate + transitions. **TDD** | P0 | 0.5 |
+| B-2 ☑ | Ingestion web trigger: HMAC, nonce, Zod | P0 | 0.5 |
+| B-3 ☑ | Dedup + merge | P0 | 0.5 |
+| B-4 ☑ | Deployment correlation + classification + evidence ranking. **TDD** | P0 | 1 |
+| B-5 ☑ | Simulator script | P0 | 0.25 |
+| B-6 ☑ | Incident workspace UI | P0 | 1 |
+| B-7 ☑ | Deployment events update release state (DEPLOYING/MONITORING) | P1 | 0.25 |
 | B-8 | Jira-event incident detection | P2 | — |
 
 ## Phase 4 — Orchestration + Mitigation (Dec 9–12, ~4d)

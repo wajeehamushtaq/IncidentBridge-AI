@@ -38,6 +38,27 @@ export const ENTITY_SCHEMAS: Record<string, EntityDef> = {
       'by-status-updated': { partition: ['status'], range: 'updatedAt' },
     },
   },
+  incidents: {
+    attributes: {
+      ...versioned,
+      status: 'string',
+      severity: 'string',
+      open: 'string',
+      primaryServiceId: 'string',
+    },
+    indexes: {
+      'by-updated': { partition: [], range: 'updatedAt' },
+      'by-status-updated': { partition: ['status'], range: 'updatedAt' },
+      'by-open-updated': { partition: ['open'], range: 'updatedAt' },
+    },
+  },
+  deployments: {
+    attributes: { ...versioned, serviceId: 'string', releaseId: 'string', completedAt: 'string' },
+    indexes: {
+      'by-service-updated': { partition: ['serviceId'], range: 'updatedAt' },
+      'by-release-updated': { partition: ['releaseId'], range: 'updatedAt' },
+    },
+  },
   auditlog: {
     attributes: {
       at: 'string',

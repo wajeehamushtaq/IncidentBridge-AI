@@ -27,6 +27,9 @@ export const GATE_EVIDENCE_KINDS = [
   'PREVENTION_DONE',
 ] as const;
 
+export const ALERT_SIGNALS = ['error_rate', 'latency', 'availability', 'infra'] as const;
+export type AlertSignal = (typeof ALERT_SIGNALS)[number];
+
 export const RECOVERY_REQUIREMENTS = [
   'MONITORING_HEALTHY',
   'QA_REGRESSION_PASSED',
@@ -128,6 +131,21 @@ export const configurationSchema = z.strictObject({
   }),
   recoveryRequirements: severityRecord(z.array(z.enum(RECOVERY_REQUIREMENTS))),
   postmortemRequiredFor: z.array(z.enum(SEVERITIES)),
+  /** Ordered: first matching rule wins. No match -> defaultSeverity. */
+  severityRules: z
+    .array(
+      z.strictObject({
+        when: z.strictObject({
+          signals: z.array(z.enum(ALERT_SIGNALS)).optional(),
+          maxTier: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+          customerFacing: z.boolean().optional(),
+        }),
+        severity: z.enum(SEVERITIES),
+      }),
+    )
+    .max(50)
+    .default([]),
+  defaultSeverity: z.enum(SEVERITIES).default('P3'),
   windows: z.strictObject({
     dedupMinutes: z.int().min(1).max(1440),
     correlationMinutes: z.int().min(5).max(2880),
