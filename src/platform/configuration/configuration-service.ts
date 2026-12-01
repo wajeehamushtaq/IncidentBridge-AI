@@ -15,10 +15,29 @@ import type {
 } from '../../shared/ports';
 import { AppError } from '../../shared/result';
 import { createDefaultConfiguration } from './defaults';
-import type { OrganizationConfiguration } from './schema';
+import { configurationSchema, type OrganizationConfiguration } from './schema';
 import { validateConfiguration, type ValidationResult } from './validate';
 
 export const CONFIG_ENTITY = 'configuration';
+
+/**
+ * Forward-compatible read of a stored configuration. A configuration activated by an older app version lacks fields
+ * added later (e.g. severityRules in Phase 3). Parsing through the current schema applies their defaults.
+ * If the stored value no longer parses, it is returned unchanged rather than failing every request.
+ */
+export function upgradeStoredConfig(stored: OrganizationConfiguration): OrganizationConfiguration {
+  const migrated: Record<string, unknown> = { ...stored };
+  // Migration v1 -> Phase 3: organizations upgrading get the standard severity rules, not an empty list
+  // (an empty list would map every alert to the default severity).
+  if (!('severityRules' in migrated) || migrated.severityRules === undefined) {
+    migrated.severityRules = createDefaultConfiguration({
+      adminAccountId: 'migration',
+      organizationName: 'migration',
+    }).severityRules;
+  }
+  const parsed = configurationSchema.safeParse(migrated);
+  return parsed.success ? parsed.data : stored;
+}
 const ACTIVE_KEY = 'active';
 const DRAFT_KEY = 'config:draft';
 const MAX_DRAFT_BYTES = 150_000; // well under the 240 KiB KVS value limit
@@ -58,7 +77,8 @@ export class ConfigurationService {
 
   async getActive(): Promise<ActiveConfiguration | undefined> {
     const rec = await this.deps.store.getEntity<ActiveConfiguration>(CONFIG_ENTITY, ACTIVE_KEY);
-    return rec?.payload;
+    if (!rec) return undefined;
+    return { ...rec.payload, config: upgradeStoredConfig(rec.payload.config) };
   }
 
   async getDraft(actor: ActorContext): Promise<DraftView> {

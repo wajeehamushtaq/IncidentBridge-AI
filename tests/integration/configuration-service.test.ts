@@ -195,3 +195,27 @@ describe('resolveActor', () => {
     await expect(actorFor('')).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
   });
 });
+
+describe('forward compatibility of stored configuration', () => {
+  it("a configuration stored before a field existed gets that field's defaults on read (site bug 2026-12-01)", async () => {
+    const actor = await actorFor(JIRA_ADMIN);
+    await svc.saveDraft(
+      actor,
+      createDefaultConfiguration({ adminAccountId: JIRA_ADMIN, organizationName: 'N' }),
+    );
+    await svc.activate(actor, 0);
+    // Simulate an older stored version without severityRules/defaultSeverity/freezeWindows.
+    const rec = (await store.getEntity<{ config: Record<string, unknown> }>('configuration', 'active'))!;
+    const legacy = { ...rec.payload.config };
+    delete legacy.severityRules;
+    delete legacy.defaultSeverity;
+    (legacy.riskConfig as Record<string, unknown>).freezeWindows = undefined;
+    store.entities.set('configuration/active', { ...rec, payload: { ...rec.payload, config: legacy } });
+    const active = await svc.getActive();
+    expect(active?.config.severityRules).toEqual(
+      createDefaultConfiguration({ adminAccountId: 'x', organizationName: 'x' }).severityRules,
+    );
+    expect(active?.config.defaultSeverity).toBe('P3');
+    expect(active?.config.riskConfig.freezeWindows).toEqual([]);
+  });
+});

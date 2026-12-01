@@ -104,7 +104,12 @@ export async function handleIngest(req: IngestRequest, deps: IngestDeps): Promis
     deps.log?.('ingest failed', {
       eventType: event.data.type,
       code,
-      error: err instanceof Error ? err.message : String(err),
+      error:
+        err instanceof AppError
+          ? `${err.message} [${err.reasons.join('; ')}]`
+          : err instanceof Error
+            ? err.message
+            : String(err),
     });
     if (code === 'PRECONDITION_FAILED') return { statusCode: 409, body: { error: 'NOT_CONFIGURED' } };
     return { statusCode: 500, body: { error: 'RETRY' } };

@@ -47,7 +47,7 @@ function define<N extends ResolverName>(name: N, handler: Handler<N>): void {
       log('resolver error', {
         action: name,
         code: detail.code,
-        error: err instanceof AppError ? err.message : String(err),
+        error: err instanceof AppError ? `${err.message} [${err.reasons.join('; ')}]` : String(err),
       });
       return { ok: false, error: detail };
     }
