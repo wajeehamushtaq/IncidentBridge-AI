@@ -10,6 +10,7 @@ const releaseRef = { releaseId: z.string().min(1), name: z.string() };
 const band = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
 const incidentRef = { incidentId: z.string().min(1), title: z.string() };
 const severity = z.enum(['P1', 'P2', 'P3', 'P4']);
+const mitigationRef = { mitigationId: z.string().min(1), incidentId: z.string().min(1), type: z.string() };
 const deployment = z.strictObject({
   deploymentId: z.string(),
   serviceId: z.string(),
@@ -90,6 +91,40 @@ export const EVENT_SCHEMAS = {
     decision: z.enum(['CONFIRMED', 'REJECTED']),
   }),
   'IncidentClosed@1': z.strictObject({ ...incidentRef, reason: z.string() }),
+  'IncidentMitigationStateChanged@1': z.strictObject({ ...incidentRef, from: z.string(), to: z.string() }),
+
+  // Response Orchestration
+  'ResponseTasksPlanned@1': z.strictObject({ incidentId: z.string(), taskIds: z.array(z.string()).min(1) }),
+  'ResponseTaskAssigned@1': z.strictObject({
+    incidentId: z.string(),
+    taskId: z.string(),
+    teamId: z.string(),
+    jiraIssueKey: z.string(),
+  }),
+  'ResponseTaskAcknowledged@1': z.strictObject({
+    incidentId: z.string(),
+    taskId: z.string(),
+    jiraIssueKey: z.string(),
+    status: z.string(),
+  }),
+
+  // Mitigation Management
+  'MitigationProposed@1': z.strictObject({
+    ...mitigationRef,
+    riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH']),
+    requiredRoles: z.array(z.string()),
+  }),
+  'MitigationApprovalRecorded@1': z.strictObject({
+    ...mitigationRef,
+    approverAccountId: z.string(),
+    role: z.string(),
+  }),
+  'MitigationApproved@1': z.strictObject({ ...mitigationRef, approverAccountIds: z.array(z.string()) }),
+  'MitigationRejected@1': z.strictObject({ ...mitigationRef, reason: z.string() }),
+  'MitigationCancelled@1': z.strictObject({ ...mitigationRef, reason: z.string() }),
+  'MitigationExpired@1': z.strictObject({ ...mitigationRef }),
+  'MitigationExecutionStarted@1': z.strictObject({ ...mitigationRef, executorAccountId: z.string() }),
+  'MitigationExecuted@1': z.strictObject({ ...mitigationRef, outcome: z.enum(['SUCCESS', 'FAILURE']) }),
 } as const;
 
 export type EventKey = keyof typeof EVENT_SCHEMAS;

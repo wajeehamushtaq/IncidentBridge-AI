@@ -83,6 +83,13 @@ export class InMemoryKeyValueStore implements KeyValueStore {
   async delete(key: string): Promise<void> {
     this.data.delete(key);
   }
+  async listByPrefix<T>(prefix: string, limit: number): Promise<{ key: string; value: T }[]> {
+    return this.keys()
+      .filter((k) => k.startsWith(prefix))
+      .sort()
+      .slice(0, limit)
+      .map((k) => ({ key: k, value: clone(this.data.get(k)?.value as T) }));
+  }
   keys(): string[] {
     return [...this.data.keys()].filter((k) => this.live(k));
   }
@@ -219,5 +226,64 @@ export class InMemoryJiraLookup {
       }),
       missing: keys.filter((k) => !this.issues.has(k)),
     };
+  }
+}
+
+/** Fake Jira for orchestration tests: records calls and supports failure injection. */
+export class FakeJira {
+  issues = new Map<
+    string,
+    {
+      key: string;
+      labels: string[];
+      summary: string;
+      category: 'new' | 'indeterminate' | 'done';
+      assignee: string | null;
+    }
+  >();
+  links: { outward: string; inward: string; type: string }[] = [];
+  createCalls = 0;
+  failNextCreate: 'transient' | 'permanent' | null = null;
+  private n = 0;
+
+  async findByLabel(label: string): Promise<string | null> {
+    return [...this.issues.values()].find((i) => i.labels.includes(label))?.key ?? null;
+  }
+  async createIssue(input: {
+    projectKey: string;
+    summary: string;
+    labels: string[];
+    assigneeAccountId: string | null;
+  }) {
+    this.createCalls += 1;
+    if (this.failNextCreate) {
+      const kind = this.failNextCreate;
+      this.failNextCreate = null;
+      const { TransientJiraError } = await import('../../modules/orchestration/application/ports');
+      throw kind === 'transient'
+        ? new TransientJiraError('Jira 503')
+        : new Error('Jira 400: issue type not found');
+    }
+    this.n += 1;
+    const key = `${input.projectKey}-${this.n}`;
+    this.issues.set(key, {
+      key,
+      labels: input.labels,
+      summary: input.summary,
+      category: 'new',
+      assignee: input.assigneeAccountId,
+    });
+    return { key };
+  }
+  async getStatuses(keys: string[]) {
+    return new Map(
+      keys.flatMap((k) => {
+        const issue = this.issues.get(k);
+        return issue ? [[k, issue.category] as const] : [];
+      }),
+    );
+  }
+  async linkIssues(outward: string, inward: string, type: string) {
+    this.links.push({ outward, inward, type });
   }
 }

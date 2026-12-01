@@ -102,3 +102,56 @@ export const USER_EVIDENCE_KINDS = [
   'HEALTH_SIGNAL',
   'QA_RESULT',
 ];
+
+export interface ResponseTask {
+  id: string;
+  incidentId: string;
+  origin:
+    { kind: 'POLICY'; policyId: string; taskKey: string } | { kind: 'MITIGATION'; mitigationId: string };
+  teamId: string;
+  title: string;
+  status: 'PENDING_CREATE' | 'OPEN' | 'IN_PROGRESS' | 'DONE' | 'ORPHANED' | 'FAILED';
+  jiraIssueKey: string | null;
+  assigneeAccountId: string | null;
+  lastError: string | null;
+  acknowledgedAt: string | null;
+  dependsOn: string[];
+}
+export interface Blocker {
+  taskId: string;
+  teamId: string;
+  blockedBy: { taskId: string; teamId: string; jiraIssueKey: string | null; crossTeam: boolean }[];
+}
+export interface MitigationProposal {
+  id: string;
+  incidentId: string;
+  type: string;
+  description: string;
+  riskNote: string;
+  risk: { level: 'LOW' | 'MEDIUM' | 'HIGH'; warnings: string[] };
+  evidenceRefs: string[];
+  requiredRoles: string[];
+  approvals: { accountId: string; role: string; at: string }[];
+  status: string;
+  proposedBy: string;
+  proposedAt: string;
+  expiresAt: string;
+  invalidations: number;
+  rejection: { by: string; reason: string } | null;
+  cancellation: { by: string; reason: string } | null;
+  execution: {
+    by: string;
+    startedAt: string;
+    completedAt?: string;
+    outcome?: string;
+    summary?: string;
+  } | null;
+  version: number;
+}
+export type MitigationAction = 'approve' | 'reject' | 'cancel' | 'startExecution' | 'recordExecution';
+export interface MitigationView {
+  proposal: MitigationProposal;
+  remainingRoles: string[];
+  allowedActions: MitigationAction[];
+}
+export const MITIGATION_TYPES = ['ROLLBACK', 'FORWARD_FIX', 'FEATURE_DISABLE', 'OPERATIONAL'];

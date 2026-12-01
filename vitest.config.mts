@@ -26,6 +26,8 @@ export default defineConfig({
         'src/modules/release/domain/**': { branches: 90, lines: 90 },
         'src/modules/incident/domain/**': { branches: 90, lines: 90 },
         'src/platform/ingestion/**': { branches: 90, lines: 90 },
+        'src/modules/orchestration/domain/**': { branches: 90, lines: 90 },
+        'src/modules/mitigation/domain/**': { branches: 90, lines: 90 },
       },
     },
   },

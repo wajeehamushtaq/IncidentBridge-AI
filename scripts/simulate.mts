@@ -13,6 +13,7 @@
  *   scenario4   ambiguous latency incident with competing infrastructure / vendor evidence
  *   scenario6   the same alert delivered 3 times, then re-fired twice
  *   health      healthy signal for booking-api
+ *   mitigation-result --mitigation <id> [--outcome SUCCESS|FAILURE]   automation reports a mitigation result
  *   bad-signature   (security demo) request signed with the wrong secret, expect 401
  *   replay          (security demo) the same signed request sent twice, expect 202 then 401
  */
@@ -163,6 +164,22 @@ async function main(): Promise<void> {
       for (let i = 0; i < 3; i += 1) await send('MonitoringAlert', a, { id }); // same delivery 3 times
       for (let i = 1; i <= 2; i += 1)
         await send('MonitoringAlert', { ...a, alertId: `${a.alertId as string}-refire-${i}` }); // re-fired
+      return;
+    }
+    case 'mitigation-result': {
+      const mIdx = args.indexOf('--mitigation');
+      const oIdx = args.indexOf('--outcome');
+      const mitigationId = mIdx >= 0 ? args[mIdx + 1] : undefined;
+      if (!mitigationId) {
+        console.warn('Usage: mitigation-result --mitigation <id> [--outcome SUCCESS|FAILURE]');
+        process.exitCode = 1;
+        return;
+      }
+      await send('MitigationResult', {
+        mitigationId,
+        outcome: oIdx >= 0 ? args[oIdx + 1] : 'SUCCESS',
+        summary: '[Simulated] Deployment pipeline rollback job finished',
+      });
       return;
     }
     case 'health':

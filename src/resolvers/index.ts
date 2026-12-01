@@ -139,6 +139,29 @@ define('incident.dismiss', (i, actor, svc) =>
   svc.incidents.dismiss(actor, i.incidentId, i.expectedVersion, i.reason),
 );
 
+// ---------- Team Orchestrator ----------
+define('incident.tasks', (i, actor, svc) => svc.orchestration.listForIncident(actor, i.incidentId));
+define('incident.syncTasks', (i, actor, svc) => svc.orchestration.syncIncident(actor, i.incidentId));
+
+// ---------- Mitigation ----------
+define('mitigation.list', (i, actor, svc) => svc.mitigations.listForIncident(actor, i.incidentId));
+define('mitigation.propose', (i, actor, svc) => svc.mitigations.propose(actor, i));
+define('mitigation.approve', (i, actor, svc) =>
+  svc.mitigations.approve(actor, i.mitigationId, i.expectedVersion),
+);
+define('mitigation.reject', (i, actor, svc) =>
+  svc.mitigations.reject(actor, i.mitigationId, i.expectedVersion, i.reason),
+);
+define('mitigation.cancel', (i, actor, svc) =>
+  svc.mitigations.cancel(actor, i.mitigationId, i.expectedVersion, i.reason),
+);
+define('mitigation.startExecution', (i, actor, svc) =>
+  svc.mitigations.startExecution(actor, i.mitigationId, i.expectedVersion),
+);
+define('mitigation.recordExecution', (i, actor, svc) =>
+  svc.mitigations.recordExecution(actor, i.mitigationId, i.expectedVersion, i.outcome, i.summary),
+);
+
 define('ops.selfTest', async (_i, actor) => {
   assertAuthorized(actor, 'ops.selfTest');
   return { checks: await runStorageSelfTest() };

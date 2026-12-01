@@ -13,6 +13,8 @@ import {
   RecordingPublisher,
 } from '../../src/integrations/memory';
 import { IncidentService } from '../../src/modules/incident/application/incident-service';
+import { createIngestionRouter } from '../../src/modules/incident/application/ingestion-router';
+import { MitigationService } from '../../src/modules/mitigation/application/mitigation-service';
 import { CommandRunner } from '../../src/platform/application/command-runner';
 import { resolveActor } from '../../src/platform/authorization/resolve-actor';
 import { ConfigurationService } from '../../src/platform/configuration/configuration-service';
@@ -27,6 +29,7 @@ let url: string;
 let store: InMemoryTransactionalStore;
 let incidents: IncidentService;
 let configSvc: ConfigurationService;
+let runner: CommandRunner;
 const identity = { isJiraAdmin: async (id: string) => id === 'admin' };
 
 beforeAll(async () => {
@@ -39,7 +42,7 @@ beforeAll(async () => {
   const admin = await resolveActor('admin', configSvc, identity);
   await configSvc.saveDraft(admin, cfg);
   await configSvc.activate(admin, 0);
-  const runner = new CommandRunner({ store, publisher, clock: systemClock, ids: uuidGenerator });
+  runner = new CommandRunner({ store, publisher, clock: systemClock, ids: uuidGenerator });
   incidents = new IncidentService({
     runner,
     store,
@@ -62,7 +65,17 @@ beforeAll(async () => {
           store,
           clock: systemClock,
           ids: uuidGenerator,
-          ingest: (e) => incidents.ingest(e),
+          ingest: createIngestionRouter(
+            incidents,
+            new MitigationService({
+              runner,
+              store,
+              query: store,
+              config: configSvc,
+              clock: systemClock,
+              ids: uuidGenerator,
+            }),
+          ),
         },
       ).then((r) => {
         res.writeHead(r.statusCode, { 'Content-Type': 'application/json' });

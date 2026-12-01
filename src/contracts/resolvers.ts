@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { INCIDENT_INPUTS } from './incident';
+import { MITIGATION_INPUTS } from './mitigation';
 import { RELEASE_INPUTS } from './release';
 
 export const emptyInput = z.strictObject({});
@@ -19,6 +20,7 @@ export const RESOLVER_INPUTS = {
   'demo.seedHistory': emptyInput,
   ...RELEASE_INPUTS,
   ...INCIDENT_INPUTS,
+  ...MITIGATION_INPUTS,
   'release.deployments': z.strictObject({ releaseId: z.string().min(1).max(64) }),
 } as const;
 

@@ -30,6 +30,16 @@ const base = (): OrganizationConfiguration => {
     },
   ];
   c.jira = { projectKey: 'NEX', taskIssueTypeName: 'Task', linkTypeName: 'Relates', label: 'incidentbridge' };
+  c.responsePolicies = [
+    {
+      id: 'major',
+      when: { severities: ['P1'] },
+      tasks: [
+        { key: 'a', teamId: 'dev', title: 'Investigate', instructions: '', dependsOn: [] },
+        { key: 'b', teamId: 'ops', title: 'Stabilise', instructions: '', dependsOn: ['a'] },
+      ],
+    },
+  ];
   return c;
 };
 
@@ -150,6 +160,33 @@ describe('configuration validation (docs/specifications/administration.md FR-H2)
       { name: 'Black Friday', start: '2026-11-27T00:00:00.000Z', end: '2026-11-26T00:00:00.000Z' },
     ];
     expect(paths(c)).toContain('riskConfig.freezeWindows[0]');
+  });
+
+  it('validates response policies: teams, task keys, dependencies and cycles', () => {
+    const c = base();
+    const p = c.responsePolicies[0]!;
+    p.tasks[0]!.teamId = 'ghost';
+    p.tasks.push({ key: 'b', teamId: 'dev', title: 'Dup key', instructions: '', dependsOn: [] });
+    p.tasks[1]!.dependsOn = ['missing'];
+    expect(paths(c)).toEqual(
+      expect.arrayContaining([
+        'responsePolicies[0].tasks[0].teamId',
+        'responsePolicies[0].tasks[2].key',
+        'responsePolicies[0].tasks[1].dependsOn',
+      ]),
+    );
+    const cyc = base();
+    cyc.responsePolicies[0]!.tasks[0]!.dependsOn = ['b'];
+    expect(validateConfiguration(cyc).errors.some((e) => /cycle/.test(e.message))).toBe(true);
+  });
+
+  it('warns when Jira is mapped but no response policies exist; validates executor team', () => {
+    const c = base();
+    c.responsePolicies = [];
+    c.mitigationExecutorTeamId = 'ghost';
+    const r = validateConfiguration(c);
+    expect(r.warnings.map((w) => w.path)).toContain('responsePolicies');
+    expect(r.errors.map((e) => e.path)).toContain('mitigationExecutorTeamId');
   });
 
   it('rejects duplicate tags', () => {

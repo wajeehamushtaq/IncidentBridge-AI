@@ -59,6 +59,20 @@ export const ENTITY_SCHEMAS: Record<string, EntityDef> = {
       'by-release-updated': { partition: ['releaseId'], range: 'updatedAt' },
     },
   },
+  tasks: {
+    attributes: { ...versioned, incidentId: 'string', teamId: 'string', status: 'string' },
+    indexes: {
+      'by-incident-updated': { partition: ['incidentId'], range: 'updatedAt' },
+      'by-status-updated': { partition: ['status'], range: 'updatedAt' },
+    },
+  },
+  mitigations: {
+    attributes: { ...versioned, incidentId: 'string', status: 'string' },
+    indexes: {
+      'by-incident-updated': { partition: ['incidentId'], range: 'updatedAt' },
+      'by-status-updated': { partition: ['status'], range: 'updatedAt' },
+    },
+  },
   auditlog: {
     attributes: {
       at: 'string',

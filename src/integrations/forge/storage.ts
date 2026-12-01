@@ -3,7 +3,7 @@
  * Transaction conditions only apply to Custom Entity Store records (verified in @forge/kvs 2.x types),
  * so every versioned aggregate is stored as an entity with a top-level `version` attribute.
  */
-import { Filter, FilterConditions, kvs, ForgeKvsAPIError, Sort } from '@forge/kvs';
+import { Filter, FilterConditions, kvs, ForgeKvsAPIError, Sort, WhereConditions } from '@forge/kvs';
 import { AUDIT_ENTITY, toAuditEntity } from '../../platform/audit/audit-record';
 import type {
   EntityListOptions,
@@ -41,6 +41,10 @@ export class ForgeKeyValueStore implements KeyValueStore {
   }
   async delete(key: string): Promise<void> {
     await kvs.delete(key);
+  }
+  async listByPrefix<T>(prefix: string, limit: number): Promise<{ key: string; value: T }[]> {
+    const page = await kvs.query().where('key', WhereConditions.beginsWith(prefix)).limit(limit).getMany<T>();
+    return page.results.map((r) => ({ key: r.key, value: r.value }));
   }
 }
 

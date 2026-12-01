@@ -37,6 +37,7 @@ export const PERMISSIONS = {
   'incident.triage': { roles: ['INCIDENT_COMMANDER', 'OPS'] },
   'incident.startInvestigation': { roles: ['INCIDENT_COMMANDER', 'OPS'] },
   'incident.dismiss': { roles: ['INCIDENT_COMMANDER'] },
+  'incident.syncTasks': { roles: RESPONDER_ROLES },
   'incident.addEvidence': { roles: RESPONDER_ROLES },
   'incident.confirmCause': { roles: ['INCIDENT_COMMANDER', 'DEVELOPER', 'DEVOPS'] },
   'incident.rejectCause': { roles: ['INCIDENT_COMMANDER', 'DEVELOPER', 'DEVOPS'] },
@@ -50,6 +51,7 @@ export const PERMISSIONS = {
     predicates: ['notCreator'],
   },
   'mitigation.reject': { roles: ['RELEASE_MANAGER', 'INCIDENT_COMMANDER', 'ENG_MANAGER'] },
+  'mitigation.cancel': { roles: ['DEVOPS', 'DEVELOPER', 'INCIDENT_COMMANDER'] },
   'mitigation.startExecution': { roles: ['DEVOPS', 'DEVELOPER'] },
   'mitigation.recordExecution': { roles: ['DEVOPS', 'DEVELOPER'] },
 

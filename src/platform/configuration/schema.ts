@@ -27,6 +27,15 @@ export const GATE_EVIDENCE_KINDS = [
   'PREVENTION_DONE',
 ] as const;
 
+export const CLASSIFICATIONS = [
+  'DEPLOYMENT_CORRELATED',
+  'INFRASTRUCTURE',
+  'THIRD_PARTY',
+  'UNKNOWN',
+  'INSUFFICIENT_EVIDENCE',
+] as const;
+export type Classification = (typeof CLASSIFICATIONS)[number];
+
 export const ALERT_SIGNALS = ['error_rate', 'latency', 'availability', 'infra'] as const;
 export type AlertSignal = (typeof ALERT_SIGNALS)[number];
 
@@ -146,6 +155,36 @@ export const configurationSchema = z.strictObject({
     .max(50)
     .default([]),
   defaultSeverity: z.enum(SEVERITIES).default('P3'),
+  /**
+   * Response policies (docs/specifications/team-orchestrator.md): every matching policy contributes its tasks.
+   * Title placeholders: {incident} {severity} {services}.
+   */
+  responsePolicies: z
+    .array(
+      z.strictObject({
+        id: slug,
+        when: z.strictObject({
+          severities: z.array(z.enum(SEVERITIES)).optional(),
+          classifications: z.array(z.enum(CLASSIFICATIONS)).optional(),
+        }),
+        tasks: z
+          .array(
+            z.strictObject({
+              key: slug,
+              teamId: slug,
+              title: z.string().trim().min(3).max(150),
+              instructions: z.string().max(1000).default(''),
+              dependsOn: z.array(slug).max(10).default([]),
+            }),
+          )
+          .min(1)
+          .max(10),
+      }),
+    )
+    .max(20)
+    .default([]),
+  /** Team that receives mitigation execution tasks. null = owner team of the incident's first service. */
+  mitigationExecutorTeamId: slug.nullable().default(null),
   windows: z.strictObject({
     dedupMinutes: z.int().min(1).max(1440),
     correlationMinutes: z.int().min(5).max(2880),

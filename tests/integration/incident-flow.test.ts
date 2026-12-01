@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ingestionSchema, type IngestionEvent } from '../../src/contracts/ingestion';
+import {
+  ingestionSchema,
+  type IncidentIngestionEvent,
+  type IngestionEvent,
+} from '../../src/contracts/ingestion';
 import {
   FixedClock,
   InMemoryHistory,
@@ -75,7 +79,7 @@ const envelope = (
   data: Record<string, unknown>,
   id?: string,
   occurredAt = at(),
-) =>
+): IncidentIngestionEvent =>
   ingestionSchema.parse({
     schemaVersion: 1,
     type,
@@ -83,7 +87,7 @@ const envelope = (
     id: id ?? `evt-${(seq += 1)}`,
     occurredAt,
     data,
-  });
+  }) as IncidentIngestionEvent;
 const alert = (over: Record<string, unknown> = {}, id?: string) =>
   envelope(
     'MonitoringAlert',

@@ -73,5 +73,57 @@ export function createNexaWorkTemplate(input: { adminAccountId: string }): Organ
       },
     ],
     jira: { projectKey: 'NEX', taskIssueTypeName: 'Task', linkTypeName: 'Relates', label: 'incidentbridge' },
+    mitigationExecutorTeamId: 'devops',
+    responsePolicies: [
+      {
+        id: 'major-incident',
+        when: { severities: ['P1', 'P2'] },
+        tasks: [
+          {
+            key: 'investigate',
+            teamId: 'development',
+            title: '[{severity}] Investigate {incident}',
+            instructions:
+              'Analyse ranked evidence and suspected causes in IncidentBridge. Confirm or reject hypotheses.',
+            dependsOn: [],
+          },
+          {
+            key: 'stabilise',
+            teamId: 'operations',
+            title: '[{severity}] Monitor and stabilise {services}',
+            instructions: 'Watch service health and report healthy/unhealthy signals.',
+            dependsOn: [],
+          },
+          {
+            key: 'regression',
+            teamId: 'qa',
+            title: '[{severity}] Prepare regression verification for {services}',
+            instructions: 'Prepare and run the regression suite once a mitigation is executed.',
+            dependsOn: ['investigate'],
+          },
+          {
+            key: 'customer-comms',
+            teamId: 'crm',
+            title: '[{severity}] Customer communication for {incident}',
+            instructions: 'Draft and publish customer-facing status updates.',
+            dependsOn: [],
+          },
+        ],
+      },
+      {
+        id: 'deployment-related',
+        when: { classifications: ['DEPLOYMENT_CORRELATED'] },
+        tasks: [
+          {
+            key: 'rollback-readiness',
+            teamId: 'devops',
+            title: 'Prepare rollback plan for {services}',
+            instructions:
+              'A recent deployment is a suspected (not confirmed) cause. Prepare rollback options.',
+            dependsOn: [],
+          },
+        ],
+      },
+    ],
   };
 }

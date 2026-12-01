@@ -17,6 +17,10 @@ modules:
       urlFormat: v2
       response:
         type: dynamic
+  scheduledTrigger:
+    - key: reconcile
+      function: reconcile-handler
+      interval: fiveMinute
   consumer:
     - key: domain-events-consumer
       queue: domain-events
@@ -26,6 +30,9 @@ modules:
       handler: index.resolverHandler
     - key: ingest-handler
       handler: index.ingestHandler
+    - key: reconcile-handler
+      handler: index.reconcileHandler
+      timeoutSeconds: 300
     - key: domain-events
       handler: index.domainEventsHandler
       timeoutSeconds: 120
@@ -38,6 +45,7 @@ permissions:
   scopes:
     - storage:app
     - read:jira-work
+    - write:jira-work
     - read:jira-user
   content:
     styles:
@@ -163,6 +171,54 @@ app:
           - name: by-release-updated
             partition:
               - releaseId
+            range:
+              - updatedAt
+      - name: tasks
+        attributes:
+          version:
+            type: integer
+          updatedAt:
+            type: string
+          payload:
+            type: any
+          incidentId:
+            type: string
+          teamId:
+            type: string
+          status:
+            type: string
+        indexes:
+          - name: by-incident-updated
+            partition:
+              - incidentId
+            range:
+              - updatedAt
+          - name: by-status-updated
+            partition:
+              - status
+            range:
+              - updatedAt
+      - name: mitigations
+        attributes:
+          version:
+            type: integer
+          updatedAt:
+            type: string
+          payload:
+            type: any
+          incidentId:
+            type: string
+          status:
+            type: string
+        indexes:
+          - name: by-incident-updated
+            partition:
+              - incidentId
+            range:
+              - updatedAt
+          - name: by-status-updated
+            partition:
+              - status
             range:
               - updatedAt
       - name: diagnostics

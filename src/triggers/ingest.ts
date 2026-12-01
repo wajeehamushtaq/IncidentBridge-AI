@@ -14,7 +14,7 @@ export async function handler(request: WebTriggerRequest): Promise<WebTriggerRes
       store: svc.store,
       clock: svc.clock,
       ids: svc.ids,
-      ingest: (e) => svc.incidents.ingest(e),
+      ingest: svc.ingest,
       log,
     },
   );

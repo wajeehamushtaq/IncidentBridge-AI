@@ -1,11 +1,15 @@
 /** Composition root: wires the Forge adapters into application services. A new instance is built per invocation. */
+import { createIngestionRouter } from '../../modules/incident/application/ingestion-router';
 import { IncidentService } from '../../modules/incident/application/incident-service';
+import { MitigationService } from '../../modules/mitigation/application/mitigation-service';
+import { OrchestrationService } from '../../modules/orchestration/application/orchestration-service';
 import { ReleaseService } from '../../modules/release/application/release-service';
 import { KvReliabilityHistory } from '../../modules/risk/application/history-store';
 import { CommandRunner } from '../../platform/application/command-runner';
 import { ConfigurationService } from '../../platform/configuration/configuration-service';
 import { DemoService } from '../../platform/demo/demo-service';
 import { systemClock, uuidGenerator } from '../../shared/system';
+import { ForgeJiraTaskGateway } from './jira-tasks';
 import { log } from './log';
 import { ForgeJiraIssueLookup, ForgeQueuePublisher, JiraPlatformIdentity } from './platform';
 import { ForgeEntityQuery, ForgeKeyValueStore, ForgeTransactionalStore } from './storage';
@@ -30,9 +34,43 @@ export function createAppServices() {
     clock,
     ids,
   });
+  const orchestration = new OrchestrationService({
+    runner,
+    store,
+    query,
+    jira: new ForgeJiraTaskGateway(),
+    config,
+    clock,
+    log,
+  });
+  const incidents = new IncidentService({
+    runner,
+    store,
+    query,
+    kv,
+    config,
+    clock,
+    ids,
+    planner: orchestration,
+  });
+  const mitigations = new MitigationService({ runner, store, query, config, clock, ids });
+  const ingest = createIngestionRouter(incidents, mitigations);
   const demo = new DemoService({ runner, kv, config });
-  const incidents = new IncidentService({ runner, store, query, kv, config, clock, ids });
-  return { store, kv, publisher, identity, config, releases, incidents, demo, clock, ids };
+  return {
+    store,
+    kv,
+    publisher,
+    identity,
+    config,
+    releases,
+    incidents,
+    orchestration,
+    mitigations,
+    ingest,
+    demo,
+    clock,
+    ids,
+  };
 }
 
 export type AppServices = ReturnType<typeof createAppServices>;

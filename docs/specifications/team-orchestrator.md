@@ -22,6 +22,23 @@
 - Re-triage, such as a severity change, re-runs planning. It creates only the missing tasks and never deletes Jira issues.
 - **No notification loops.** Comments and updates the app makes in Jira are tagged, and the app ignores Jira events whose actor is the app.
 
+## Implementation decisions (Phase 4)
+
+- **Response policies** live in `responsePolicies[]` in the configuration. Each has `when: {severities?, classifications?}` and `tasks[]` with `{key, teamId, title, instructions, dependsOn}`. Every matching policy contributes its tasks. Title placeholders are `{incident}`, `{severity}` and `{services}`. Validation checks that teams exist, task keys are unique, and dependencies exist without cycles.
+- **Planning runs in every incident command** (after triage), inside the same transaction. Task ids are stable (`incident:policy:key`), and candidates are checked by key with a strongly consistent read. Planning is therefore idempotent, and re-triage or a classification change adds only the missing tasks.
+- **Jira creation** happens in the queue consumer, as the app:
+  - The consumer first searches Jira for the task's idempotency label (`ibt-<hash>`). If an issue is found it is adopted, which covers a crash between creating the issue and saving the task. Otherwise a new issue is created.
+  - Issues are created in `jira.projectKey`, with issue type `taskIssueTypeName`, labels `[jira.label, ibt-…]`, and assigned to the team's `defaultAssigneeAccountId` when one is set.
+  - Dependencies are linked with `jira.linkTypeName` once both issues exist.
+  - Transient failures (429/5xx) keep the task PENDING_CREATE with the error visible, and the queue retries.
+  - Without a Jira mapping, tasks keep the error "No Jira project mapping is configured" and are not retried.
+- **Status sync** runs on the manual "Sync with Jira" button and in the scheduled reconcile (every five minutes):
+  - status categories map as new → OPEN, indeterminate → IN_PROGRESS, done → DONE;
+  - the first move out of "new" records `acknowledgedAt` and emits `ResponseTaskAcknowledged`;
+  - an issue that is missing or no longer visible marks the task ORPHANED, and it is never recreated.
+- **Mitigation execution tasks** go to `mitigationExecutorTeamId`, falling back to the owner team of the first service, then the first team.
+- **Deferred:** escalation timers (C-5) and the Jira notify API. Notifications rely on Jira's native assignment notifications.
+
 ## Acceptance criteria
 - **Given** a P1 on Booking API and the default policy, **When** the incident is declared, **Then** tasks are created for DevOps (investigate the deploy), Development (analyse), QA (prepare the regression) and CRM (draft the customer comms). QA depends on Development.
 - **Given** the IncidentDeclared event is delivered twice, **Then** each task exists once with exactly one Jira issue.

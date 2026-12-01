@@ -161,6 +161,51 @@ export function validateConfiguration(input: unknown): ValidationResult {
     }
   });
 
+  errors.push(
+    ...duplicates(
+      c.responsePolicies,
+      (p) => p.id,
+      (i) => `responsePolicies[${i}].id`,
+    ),
+  );
+  c.responsePolicies.forEach((p, i) => {
+    const keys = new Set<string>();
+    p.tasks.forEach((t, j) => {
+      const path = `responsePolicies[${i}].tasks[${j}]`;
+      if (keys.has(t.key)) errors.push({ path: `${path}.key`, message: `Duplicate task key '${t.key}'.` });
+      keys.add(t.key);
+      if (!teamIds.has(t.teamId))
+        errors.push({ path: `${path}.teamId`, message: `Unknown team '${t.teamId}'.` });
+    });
+    p.tasks.forEach((t, j) => {
+      const bad = t.dependsOn.filter((d) => d === t.key || !keys.has(d));
+      if (bad.length > 0) {
+        errors.push({
+          path: `responsePolicies[${i}].tasks[${j}].dependsOn`,
+          message: `Invalid dependencies: ${bad.join(', ')}.`,
+        });
+      }
+    });
+    const cyc = findCycle(new Map(p.tasks.map((t) => [t.key, t.dependsOn.filter((d) => d !== t.key)])));
+    if (cyc)
+      errors.push({
+        path: `responsePolicies[${i}].tasks`,
+        message: `Task dependency cycle: ${cyc.join(' -> ')}.`,
+      });
+  });
+  if (c.mitigationExecutorTeamId && !teamIds.has(c.mitigationExecutorTeamId)) {
+    errors.push({
+      path: 'mitigationExecutorTeamId',
+      message: `Unknown team '${c.mitigationExecutorTeamId}'.`,
+    });
+  }
+  if (c.jira !== null && c.responsePolicies.length === 0) {
+    warnings.push({
+      path: 'responsePolicies',
+      message: 'No response policies: incidents will not create team tasks.',
+    });
+  }
+
   if (c.approvalPolicy.mitigation.P1.length === 0) {
     errors.push({
       path: 'approvalPolicy.mitigation.P1',

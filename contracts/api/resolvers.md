@@ -69,7 +69,8 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: { code: ErrorCode; 
 | DeploymentEvent | `{deploymentId, releaseId?, service, phase: "STARTED"\|"COMPLETED"\|"FAILED"\|"ROLLED_BACK", version}` | Implemented (Phase 3) |
 | HealthSignal | `{service, healthy, summary?}` | Implemented (Phase 3). Attached as evidence to open incidents |
 | EvidenceEvent | `{service, kind: "INFRA_EVENT"\|"VENDOR_STATUS"\|"METRIC"\|"LOG_EXCERPT", summary}` | Implemented (Phase 3) |
-| QaResult, MitigationResult | — | Planned (Phases 4–5). Rejected with 400 today |
+| MitigationResult | `{mitigationId, outcome: "SUCCESS"\|"FAILURE", summary}` | Implemented (Phase 4). Accepted only while the mitigation is EXECUTING, otherwise ignored |
+| QaResult | — | Planned (Phase 5) |
 
 Envelope: `{schemaVersion: 1, type, source: "SIMULATOR", id (sender-unique, used for dedup), occurredAt, data}`. Strict: unknown fields are rejected.
 

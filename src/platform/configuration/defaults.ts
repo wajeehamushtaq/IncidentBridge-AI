@@ -85,6 +85,8 @@ export function createDefaultConfiguration(input: {
       { when: { signals: ['infra'] }, severity: 'P2' },
     ],
     defaultSeverity: 'P3',
+    responsePolicies: [],
+    mitigationExecutorTeamId: null,
     windows: { dedupMinutes: 60, correlationMinutes: 120, monitoringMinutes: 60 },
     tags: ['db-connection', 'config-change', 'capacity', 'third-party', 'deployment'],
   };

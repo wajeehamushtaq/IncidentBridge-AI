@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-01. **Current phase:** 3 (Incident Intelligence), verified on the site. Next is Phase 4 (orchestration and mitigation), awaiting approval.
+**Last updated:** 2026-12-01. **Current phase:** 4 (Team Orchestrator and Mitigation). The code is complete locally (291 tests). Verification on the site needs the NEX project and the updated template.
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -11,7 +11,7 @@
 | 1 Foundation | Nov 28–30 | ☑ Verified on site 2026-12-01: 9/9 storage self-test checks pass, configuration v1 activated, identity and roles resolved, Rovo **enabled** |
 | 2 ReleaseGuard | Dec 1–4 | ◐ Deployed. Release flow verified by 181 automated tests; end-to-end Scenario 1 on the site still to be walked through with multiple test users |
 | 3 Incident Intelligence | Dec 5–8 | ☑ Verified on site 2026-12-01: signed ingestion live; Scenarios 2, 3, 4 and 6 run through the real web trigger; bad signature returns 401 and replay returns 401. Two site-only bugs found and fixed (legacy config defaults, empty-string attribute) |
-| 4 Orchestration + Mitigation | Dec 9–12 | ☐ |
+| 4 Orchestration + Mitigation | Dec 9–12 | ◐ Code complete (291 tests). On-site check of real Jira issue creation pending |
 | 5 Recovery, Audit, Learning | Dec 13–15 | ☐ |
 | 6 Rovo | Dec 16–17 | ☐ |
 | 7 Hardening | Dec 18–19 | ☐ |
@@ -41,7 +41,10 @@ Legend:
 | Deployment events change release state (APPROVED to DEPLOYING to MONITORING, FAILED, ROLLED_BACK); unapproved deployments flagged | Implemented (local) |
 | Incident workspace UI and release deployment timeline | Implemented (local), builds |
 | Event simulator (`scripts/simulate.mts`, local or the `simulate.yml` workflow) | **Simulated** source, implemented |
-| Modules C–H, Rovo agent | Planned |
+| Team Orchestrator: configurable response policies, idempotent task planning, real Jira issue creation as the app (adopt by label, linked dependencies, assignee), status sync (ack, done, orphaned), cross-team blockers, scheduled reconcile | Implemented (local) |
+| Mitigation: proposals with risk rating, distinct approvers, SoD, expiry, invalidation on new evidence, Jira execution task, human-recorded execution (and signed MitigationResult), incident state changes | Implemented (local) |
+| Outbox redelivery and scheduled reconcile trigger (every 5 min) | Implemented (local) |
+| Modules E–H (recovery, audit chain, learning, admin forms), Rovo agent | Planned |
 | Monitoring/CI/QA sources | Planned as **Simulated** (signed simulator, Phase 3) |
 | Outbox redelivery (scheduled reconciler) | Planned (Phase 4, backlog C-3) |
 | Confluence publishing | Deferred (stretch) |
@@ -76,7 +79,11 @@ Legend:
 
 - 2026-12-01: Stored configurations are upgraded on read (new fields get defaults; a missing `severityRules` gets the standard rules).
 
+- 2026-12-01: Jira issues are created as the app (not the triggering user). Notifications use Jira's native assignment notifications (the notify API is deferred).
+
 ## Known limitations
+- Escalation timers (C-5) are deferred.
+- The configuration on the site predates response policies. Reload the NexaWork template to get them (setup guide Part 8).
 - Infrastructure or health evidence for a shared dependency (e.g. Database Infrastructure) is attached to every open incident whose services depend on it. This is by design (impact propagation), but it can add noise when many incidents are open.
 - Ingestion bursts are bounded by platform rate limits (no buffering queue in front of processing, ADR-0009).
 - Evidence-ranking constants are fixed in code, not configurable (MVP).

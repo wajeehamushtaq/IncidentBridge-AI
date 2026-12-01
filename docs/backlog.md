@@ -45,12 +45,12 @@
 ## Phase 4 — Orchestration + Mitigation (Dec 9–12, ~4d)
 | ID | Item | Pri | Est |
 |---|---|---|---|
-| C-1 | Response planning (pure) + idempotency keys. **TDD** | P0 | 0.5 |
-| C-2 | JiraGateway adapter: create, link, search; error mapping | P0 | 0.75 |
-| C-3 | Task consumer + reconcile scheduled trigger | P0 | 0.75 |
-| C-4 | Blocker computation + UI | P1 | 0.5 |
-| D-1 | Mitigation aggregate, approvals, expiry, invalidation. **TDD** | P0 | 0.75 |
-| D-2 | Mitigation UI + Jira execution task | P0 | 0.75 |
+| C-1 ☑ | Response planning (pure) + idempotency keys. **TDD** | P0 | 0.5 |
+| C-2 ☑ | JiraGateway adapter: create, link, search; error mapping | P0 | 0.75 |
+| C-3 ☑ | Task consumer + reconcile scheduled trigger | P0 | 0.75 |
+| C-4 ☑ | Blocker computation + UI | P1 | 0.5 |
+| D-1 ☑ | Mitigation aggregate, approvals, expiry, invalidation. **TDD** | P0 | 0.75 |
+| D-2 ☑ | Mitigation UI + Jira execution task | P0 | 0.75 |
 | C-5 | Escalation deadline flags | P2 | — |
 
 ## Phase 5 — Recovery, Audit, Learning (Dec 13–15, ~3d)

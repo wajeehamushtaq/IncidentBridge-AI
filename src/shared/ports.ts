@@ -20,6 +20,8 @@ export interface KeyValueStore {
   /** Atomically creates the key. Returns false if it already exists. */
   setIfAbsent<T>(key: string, value: T, options?: TtlOptions): Promise<boolean>;
   delete(key: string): Promise<void>;
+  /** Lists keys with a prefix (bounded). Used by maintenance jobs, e.g. outbox redelivery. */
+  listByPrefix<T>(prefix: string, limit: number): Promise<{ key: string; value: T }[]>;
 }
 
 /**

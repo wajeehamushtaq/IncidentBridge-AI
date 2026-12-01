@@ -7,6 +7,8 @@ import Textfield from '@atlaskit/textfield';
 import { useEffect, useState, type FormEvent } from 'react';
 import { call, type ErrorDetail } from '../api';
 import { StatusBadge } from '../components/Badges';
+import { Mitigations } from '../components/Mitigations';
+import { ResponseTasks } from '../components/ResponseTasks';
 import { ErrorState, Loading } from '../components/States';
 import { CLASSIFICATION_LABEL, USER_EVIDENCE_KINDS, type IncidentView } from '../incident-types';
 import type { AuditRecord } from '../release-types';
@@ -303,7 +305,7 @@ export function IncidentDetail({ incidentId, onBack }: { incidentId: string; onB
           {view.allowedActions.length === 0 && (
             <p style={muted}>No response actions are available to you right now.</p>
           )}
-          <p style={muted}>Mitigation, recovery verification and team tasks arrive in later phases.</p>
+          <p style={muted}>Recovery verification arrives in the next phase.</p>
         </section>
       </div>
 
@@ -380,6 +382,22 @@ export function IncidentDetail({ incidentId, onBack }: { incidentId: string; onB
           </>
         )}
       </section>
+
+      <ResponseTasks
+        incidentId={inc.id}
+        version={inc.version}
+        canSync={view.allowedActions.includes('addEvidence')}
+      />
+
+      <Mitigations
+        incidentId={inc.id}
+        version={inc.version}
+        canPropose={
+          ['INVESTIGATING', 'MITIGATING'].includes(inc.status) && view.allowedActions.includes('addEvidence')
+        }
+        evidence={view.rankedEvidence}
+        onIncidentChanged={reload}
+      />
 
       <div style={grid2}>
         <section style={card} aria-labelledby="ev-h">

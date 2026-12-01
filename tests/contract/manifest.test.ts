@@ -55,7 +55,12 @@ describe('manifest.yml contract', () => {
 
   it('uses the Node 24 runtime and least-privilege scopes', () => {
     expect(manifest.app.runtime.name).toBe('nodejs24.x');
-    expect(manifest.permissions.scopes.sort()).toEqual(['read:jira-user', 'read:jira-work', 'storage:app']);
+    expect(manifest.permissions.scopes.sort()).toEqual([
+      'read:jira-user',
+      'read:jira-work',
+      'storage:app',
+      'write:jira-work',
+    ]);
   });
 });
 

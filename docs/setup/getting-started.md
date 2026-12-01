@@ -191,6 +191,20 @@ When Claude installs the app, Atlassian may ask you to **approve its permissions
    2. Click **Run workflow**, pick a scenario (start with **scenario2**), then click **Run workflow** again.
    3. After about a minute, open IncidentBridge → **Incidents**.
 
+## Part 8: Jira tasks (Phase 4), one time
+
+IncidentBridge creates **real Jira issues** for each responding team in the project named in the configuration (`jira.projectKey`, `NEX` in the NexaWork template).
+
+1. **Create the Jira project** if you have not already:
+   1. In Jira, go to **Projects → Create project → Software development → Kanban** (company-managed if offered).
+   2. Name it `NexaWork Reliability` with key **`NEX`**.
+   3. Make sure the project has an issue type called **Task**.
+2. **Update the configuration** (admin page):
+   1. Click **Load NexaWork template**. The template now includes response policies and the DevOps executor team.
+   2. In the JSON, re-add any roles you gave yourself or your test users under `"roleAssignments"`, because the template starts with your admin role only.
+   3. Click **Activate configuration**.
+3. **Approve the new permission when Jira asks.** The app now needs `write:jira-work` to create issues. The CI deploy upgrades the installation, and Jira may show "Update available" or ask an admin to accept the new permission.
+
 ## What to send back to Claude
 
 | Item | Example |

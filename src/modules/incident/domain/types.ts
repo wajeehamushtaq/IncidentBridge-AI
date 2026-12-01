@@ -11,6 +11,7 @@ export const INCIDENT_EVIDENCE_KINDS = [
   'VENDOR_STATUS',
   'HEALTH_SIGNAL',
   'QA_RESULT',
+  'MITIGATION_RESULT',
   'MANUAL_NOTE',
 ] as const;
 export type IncidentEvidenceKind = (typeof INCIDENT_EVIDENCE_KINDS)[number];
@@ -18,8 +19,8 @@ export type IncidentEvidenceKind = (typeof INCIDENT_EVIDENCE_KINDS)[number];
 export const HYPOTHESIS_TYPES = ['DEPLOYMENT', 'INFRASTRUCTURE', 'THIRD_PARTY'] as const;
 export type HypothesisType = (typeof HYPOTHESIS_TYPES)[number];
 
-export type Classification =
-  'DEPLOYMENT_CORRELATED' | 'INFRASTRUCTURE' | 'THIRD_PARTY' | 'UNKNOWN' | 'INSUFFICIENT_EVIDENCE';
+import type { Classification } from '../../../platform/configuration/schema';
+export type { Classification };
 
 export interface EvidenceStance {
   hypothesis: HypothesisType;

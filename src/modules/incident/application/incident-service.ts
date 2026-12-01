@@ -7,6 +7,7 @@
 import type { DeclareIncidentInput, IncidentEvidenceInput } from '../../../contracts/incident';
 import type {
   DeploymentIngestEvent,
+  IncidentIngestionEvent,
   IngestionEvent,
   MonitoringAlertEvent,
 } from '../../../contracts/ingestion';
@@ -47,9 +48,18 @@ const MAX_RECORRELATE = 10;
 const MERGE_RETRIES = 6;
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-type NewEvt = Omit<AnyNewEvent, 'correlationId' | 'actor'>;
+export type NewEvt = Omit<AnyNewEvent, 'correlationId' | 'actor'>;
+
+/** Optional hook: response-task planning contributed to every incident command's unit of work (Team Orchestrator). */
+export interface TaskPlanner {
+  planFor(
+    incident: Incident,
+    active: ActiveConfiguration,
+  ): Promise<{ writes: EntityWrite[]; events: NewEvt[] }>;
+}
 
 export interface IncidentServiceDeps {
+  planner?: TaskPlanner;
   runner: CommandRunner;
   store: TransactionalStore;
   query: EntityQuery;
@@ -78,7 +88,7 @@ export interface IngestResult {
   detail?: string;
 }
 
-const toRecord = (i: Incident): EntityRecord<Incident> => ({
+export const toIncidentRecord = (i: Incident): EntityRecord<Incident> => ({
   version: i.version,
   updatedAt: i.updatedAt,
   payload: i,
@@ -370,7 +380,7 @@ export class IncidentService {
 
   // ================= ingestion (HMAC-authenticated) =================
 
-  async ingest(event: IngestionEvent): Promise<IngestResult> {
+  async ingest(event: IncidentIngestionEvent): Promise<IngestResult> {
     const claimKey = `ingest:${event.source}:${event.id}`;
     const claimed = await this.deps.kv.setIfAbsent(
       claimKey,
@@ -862,10 +872,13 @@ export class IncidentService {
         const active = await this.requireConfig();
         const out = await apply(incident, active);
         const saved = { ...out.incident, version: incident.version + 1 };
+        const plan = this.deps.planner
+          ? await this.deps.planner.planFor(saved, active)
+          : { writes: [], events: [] };
         return {
           result: this.view(actor, saved, active),
-          writes: [this.write(saved, incident.version)],
-          events: out.events,
+          writes: [this.write(saved, incident.version), ...plan.writes],
+          events: [...out.events, ...plan.events],
           policyVersion: active.version,
           ...(out.evidenceRefs ? { evidenceRefs: out.evidenceRefs } : {}),
         };
@@ -960,7 +973,7 @@ export class IncidentService {
     return {
       entityName: INCIDENT_ENTITY,
       key: incident.id,
-      record: toRecord(incident),
+      record: toIncidentRecord(incident),
       expectedVersion: previousVersion,
     };
   }

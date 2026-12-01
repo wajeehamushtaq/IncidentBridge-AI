@@ -45,6 +45,10 @@ export const ingestionSchema = z.discriminatedUnion('type', [
     z.strictObject({ service: slug, healthy: z.boolean(), summary: text.default('') }),
   ),
   envelope(
+    'MitigationResult',
+    z.strictObject({ mitigationId: ext, outcome: z.enum(['SUCCESS', 'FAILURE']), summary: text.min(1) }),
+  ),
+  envelope(
     'EvidenceEvent',
     z.strictObject({
       service: slug,
@@ -56,4 +60,5 @@ export const ingestionSchema = z.discriminatedUnion('type', [
 
 export type IngestionEvent = z.infer<typeof ingestionSchema>;
 export type MonitoringAlertEvent = Extract<IngestionEvent, { type: 'MonitoringAlert' }>;
+export type IncidentIngestionEvent = Exclude<IngestionEvent, { type: 'MitigationResult' }>;
 export type DeploymentIngestEvent = Extract<IngestionEvent, { type: 'DeploymentEvent' }>;
