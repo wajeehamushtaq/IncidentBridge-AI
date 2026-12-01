@@ -607,7 +607,8 @@ export class IncidentService {
           payload: record,
           serviceId: record.serviceId,
           releaseId: record.releaseId ?? 'none',
-          completedAt: record.completedAt ?? '',
+          // Forge rejects empty-string attribute values (UNPROCESSABLE_ENTITY, verified on site): omit instead.
+          ...(record.completedAt ? { completedAt: record.completedAt } : {}),
         },
         expectedVersion: prev ? prev.version : null,
       },
