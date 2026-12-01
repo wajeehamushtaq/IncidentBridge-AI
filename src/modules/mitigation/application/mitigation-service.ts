@@ -295,8 +295,16 @@ export class MitigationService {
       'mitigation.recordExecution',
       mitigationId,
       expectedVersion,
-      async (p, incident) =>
-        this.applyExecutionResult(p, incident, actor.accountId, 'USER', outcome, summary),
+      async (p, incident, active) =>
+        this.applyExecutionResult(
+          p,
+          incident,
+          actor.accountId,
+          'USER',
+          outcome,
+          summary,
+          active.config.recoveryRequirements,
+        ),
     );
   }
 
@@ -321,6 +329,7 @@ export class MitigationService {
       },
       async () => {
         const incident = await this.loadIncident(rec.payload.incidentId);
+        const active = await this.requireConfig();
         const out = await this.applyExecutionResult(
           rec.payload,
           incident,
@@ -328,6 +337,7 @@ export class MitigationService {
           'SIMULATOR',
           e.outcome,
           e.summary,
+          active.config.recoveryRequirements,
         );
         const saved = { ...out.proposal, version: rec.version + 1 };
         return { result: null, writes: [this.write(saved, rec.version), ...out.writes], events: out.events };
@@ -388,6 +398,7 @@ export class MitigationService {
     source: IncidentEvidence['source'],
     outcome: 'SUCCESS' | 'FAILURE',
     summary: string,
+    requirements: ActiveConfiguration['config']['recoveryRequirements'],
   ): Promise<{ proposal: MitigationProposal; writes: EntityWrite[]; events: NewEvt[] }> {
     const now = this.deps.clock.now();
     const clean = sanitizeText(summary, 1000);
@@ -406,6 +417,15 @@ export class MitigationService {
     const command = outcome === 'SUCCESS' ? 'mitigationExecuted' : 'mitigationFailed';
     const moved = resolveTransition(incidentMachine, inc.status, command);
     if (moved.ok) inc = { ...inc, status: moved.data.to };
+    if (moved.ok && inc.status === 'VERIFYING') {
+      // RecoveryGuard: a successful mitigation starts a verification round (MITIGATION_EXECUTED passes automatically).
+      inc = incidentDomain.enterVerification(inc, {
+        requirements: requirements[incident.severity],
+        verifiedMitigation: { id: p.id, completedAt: now.toISOString() },
+        noMitigationReason: null,
+        now,
+      });
+    }
     inc = { ...inc, version: incident.version + 1 };
     const events: NewEvt[] = [
       evt('MitigationExecuted@1', { ...next, version: p.version + 1 }, { ...ref(next), outcome }),

@@ -5,7 +5,10 @@ import { MitigationService } from '../../modules/mitigation/application/mitigati
 import { OrchestrationService } from '../../modules/orchestration/application/orchestration-service';
 import { ReleaseService } from '../../modules/release/application/release-service';
 import { KvReliabilityHistory } from '../../modules/risk/application/history-store';
+import { LearningService } from '../../modules/learning/application/learning-service';
 import { CommandRunner } from '../../platform/application/command-runner';
+import { AuditService } from '../../platform/audit/audit-service';
+import { ChainedAuditStore } from '../../platform/audit/chain';
 import { ConfigurationService } from '../../platform/configuration/configuration-service';
 import { DemoService } from '../../platform/demo/demo-service';
 import { systemClock, uuidGenerator } from '../../shared/system';
@@ -15,7 +18,8 @@ import { ForgeJiraIssueLookup, ForgeQueuePublisher, JiraPlatformIdentity } from 
 import { ForgeEntityQuery, ForgeKeyValueStore, ForgeTransactionalStore } from './storage';
 
 export function createAppServices() {
-  const store = new ForgeTransactionalStore();
+  // Every audit record written through this store is hash-chained per correlation id (FR-F4).
+  const store = new ChainedAuditStore(new ForgeTransactionalStore());
   const query = new ForgeEntityQuery();
   const kv = new ForgeKeyValueStore();
   const publisher = new ForgeQueuePublisher();
@@ -34,6 +38,15 @@ export function createAppServices() {
     clock,
     ids,
   });
+  const learning = new LearningService({
+    runner,
+    store,
+    query,
+    history: new KvReliabilityHistory(kv),
+    config,
+    clock,
+    ids,
+  });
   const orchestration = new OrchestrationService({
     runner,
     store,
@@ -42,6 +55,7 @@ export function createAppServices() {
     config,
     clock,
     log,
+    onTaskDone: (t) => learning.onTaskDone(t),
   });
   const incidents = new IncidentService({
     runner,
@@ -54,7 +68,8 @@ export function createAppServices() {
     planner: orchestration,
   });
   const mitigations = new MitigationService({ runner, store, query, config, clock, ids });
-  const ingest = createIngestionRouter(incidents, mitigations);
+  const ingest = createIngestionRouter(incidents, mitigations, releases);
+  const audit = new AuditService({ query });
   const demo = new DemoService({ runner, kv, config });
   return {
     store,
@@ -66,6 +81,8 @@ export function createAppServices() {
     incidents,
     orchestration,
     mitigations,
+    learning,
+    audit,
     ingest,
     demo,
     clock,

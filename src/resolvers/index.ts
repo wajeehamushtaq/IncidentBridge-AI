@@ -162,9 +162,53 @@ define('mitigation.recordExecution', (i, actor, svc) =>
   svc.mitigations.recordExecution(actor, i.mitigationId, i.expectedVersion, i.outcome, i.summary),
 );
 
+// ---------- RecoveryGuard ----------
+define('incident.skipMitigation', (i, actor, svc) =>
+  svc.incidents.skipMitigation(actor, i.incidentId, i.expectedVersion, i.reason),
+);
+define('incident.submitRecoveryCheck', (i, actor, svc) =>
+  svc.incidents.submitRecoveryCheck(actor, i.incidentId, i.expectedVersion, {
+    checkId: i.checkId,
+    outcome: i.outcome,
+    summary: i.summary,
+    ...(i.url ? { url: i.url } : {}),
+  }),
+);
+define('incident.confirmRestoration', (i, actor, svc) =>
+  svc.incidents.confirmRestoration(actor, i.incidentId, i.expectedVersion),
+);
+define('incident.close', (i, actor, svc) => svc.incidents.close(actor, i.incidentId, i.expectedVersion));
+define('incident.reopen', (i, actor, svc) =>
+  svc.incidents.reopen(actor, i.incidentId, i.expectedVersion, i.reason),
+);
+
+// ---------- IncidentMemory ----------
+define('postmortem.get', (i, actor, svc) => svc.learning.get(actor, i.incidentId));
+define('postmortem.generate', (i, actor, svc) => svc.learning.generateDraft(actor, i.incidentId));
+define('postmortem.update', (i, actor, svc) =>
+  svc.learning.update(actor, i.incidentId, i.expectedVersion, stripUndefined(i.patch)),
+);
+define('postmortem.publish', (i, actor, svc) => svc.learning.publish(actor, i.incidentId, i.expectedVersion));
+define('policyProposal.list', (_i, actor, svc) => svc.learning.listProposals(actor));
+define('policyProposal.activate', (i, actor, svc) =>
+  svc.learning.activateProposal(actor, i.proposalId, i.expectedConfigVersion),
+);
+define('policyProposal.reject', (i, actor, svc) =>
+  svc.learning.rejectProposal(actor, i.proposalId, i.reason),
+);
+
+// ---------- AuditTrail ----------
+define('audit.listGlobal', (i, actor, svc) => svc.audit.listGlobal(actor, i.cursor));
+define('audit.verifyChain', (i, actor, svc) => svc.audit.verify(actor, i.correlationId));
+
 define('ops.selfTest', async (_i, actor) => {
   assertAuthorized(actor, 'ops.selfTest');
   return { checks: await runStorageSelfTest() };
 });
 
 export const handler = resolver.getDefinitions();
+
+/** Drops keys whose value is undefined (exactOptionalPropertyTypes-friendly patches). */
+function stripUndefined<T extends Record<string, unknown>>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+}

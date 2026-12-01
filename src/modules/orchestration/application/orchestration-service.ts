@@ -59,6 +59,8 @@ export interface OrchestrationDeps {
   config: { getActive(): Promise<ActiveConfiguration | undefined> };
   clock: Clock;
   log?: (msg: string, meta?: Record<string, unknown>) => void;
+  /** Called after a task reaches DONE (e.g. Continuous Learning marks a prevention action complete). */
+  onTaskDone?: (task: ResponseTask) => Promise<void>;
 }
 
 export class OrchestrationService {
@@ -223,9 +225,21 @@ export class OrchestrationService {
               },
             } as NewEvt)
           : null;
-      await this.save(current, next, event).catch((err: unknown) => {
-        if (!(err instanceof AppError && err.code === 'CONFLICT')) throw err;
-      });
+      const saved = await this.save(current, next, event).then(
+        () => true,
+        (err: unknown) => {
+          if (!(err instanceof AppError && err.code === 'CONFLICT')) throw err;
+          return false;
+        },
+      );
+      if (saved && next.status === 'DONE' && current.status !== 'DONE' && this.deps.onTaskDone) {
+        await this.deps.onTaskDone(next).catch((err: unknown) =>
+          this.deps.log?.('onTaskDone failed', {
+            action: 'tasks.done',
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
+      }
     }
   }
 

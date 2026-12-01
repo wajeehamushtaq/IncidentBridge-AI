@@ -91,6 +91,51 @@ export const EVENT_SCHEMAS = {
     decision: z.enum(['CONFIRMED', 'REJECTED']),
   }),
   'IncidentClosed@1': z.strictObject({ ...incidentRef, reason: z.string() }),
+  'RecoveryVerificationStarted@1': z.strictObject({
+    ...incidentRef,
+    round: z.int().min(1),
+    checks: z.array(z.string()),
+  }),
+  'RecoveryEvidenceReceived@1': z.strictObject({
+    ...incidentRef,
+    checkId: z.string(),
+    outcome: z.enum(['PASSED', 'FAILED']),
+  }),
+  'RecoveryVerificationFailed@1': z.strictObject({
+    ...incidentRef,
+    round: z.int().min(1),
+    failedChecks: z.array(z.string()),
+  }),
+  'ServiceRestored@1': z.strictObject({ ...incidentRef, confirmedBy: z.string(), round: z.int().min(1) }),
+  'IncidentReopened@1': z.strictObject({ ...incidentRef, reason: z.string() }),
+
+  // Continuous Learning
+  'PostmortemPublished@1': z.strictObject({
+    ...incidentRef,
+    postmortemId: z.string(),
+    tags: z.array(z.string()),
+    preventionActionIds: z.array(z.string()),
+  }),
+  'PreventiveActionCreated@1': z.strictObject({
+    incidentId: z.string(),
+    actionId: z.string(),
+    taskId: z.string(),
+  }),
+  'PreventiveActionCompleted@1': z.strictObject({
+    incidentId: z.string(),
+    actionId: z.string(),
+    serviceId: z.string(),
+  }),
+  'PolicyProposalCreated@1': z.strictObject({
+    proposalId: z.string(),
+    sourceIncidentId: z.string(),
+    gateId: z.string(),
+  }),
+  'PolicyProposalDecided@1': z.strictObject({
+    proposalId: z.string(),
+    decision: z.enum(['ACTIVATED', 'REJECTED']),
+    configVersion: z.int().min(0),
+  }),
   'IncidentMitigationStateChanged@1': z.strictObject({ ...incidentRef, from: z.string(), to: z.string() }),
 
   // Response Orchestration

@@ -6,7 +6,7 @@ import type { EvidenceInput, ReleaseCreateInput } from '../../../contracts/relea
 import type { CommandRunner } from '../../../platform/application/command-runner';
 import { AUDIT_ENTITY, type AuditRecord } from '../../../platform/audit/audit-record';
 import { assertAuthorized, authorize, type Action } from '../../../platform/authorization/authorize';
-import type { ActorContext, Role } from '../../../platform/authorization/roles';
+import { SIMULATOR_ACTOR, type ActorContext, type Role } from '../../../platform/authorization/roles';
 import type { ActiveConfiguration } from '../../../platform/configuration/configuration-service';
 import type { AnyNewEvent } from '../../../platform/events/registry';
 import { resolveTransition } from '../../../platform/workflow/engine';
@@ -280,6 +280,74 @@ export class ReleaseService {
         events: [this.event('ReleaseRejected@1', next, { ...ref(next), reason: clean })],
       };
     });
+  }
+
+  /** Signed CI/QA pipeline result attached as release evidence (source SIMULATOR; authenticated by HMAC, not by role). */
+  async ingestQaResult(
+    releaseId: string,
+    r: {
+      suiteId: string;
+      kind: 'REGRESSION' | 'LOAD_TEST' | 'SMOKE';
+      passed: boolean;
+      total: number;
+      failed: number;
+      url?: string;
+    },
+  ): Promise<{ status: 'accepted' | 'ignored'; detail: string }> {
+    const rec = await this.deps.store.getEntity<Release>(RELEASE_ENTITY, releaseId);
+    if (!rec) return { status: 'ignored', detail: 'Unknown release.' };
+    if (!['DRAFT', 'BLOCKED', 'AWAITING_APPROVAL', 'APPROVED'].includes(rec.payload.status)) {
+      return {
+        status: 'ignored',
+        detail: `Release is ${rec.payload.status}; evidence is no longer accepted.`,
+      };
+    }
+    const release = rec.payload;
+    await this.deps.runner.execute(
+      {
+        actor: SIMULATOR_ACTOR,
+        actorType: 'simulator',
+        action: 'release.addEvidence',
+        targetType: 'Release',
+        targetId: releaseId,
+        correlationId: `release:${releaseId}`,
+      },
+      async () => {
+        const active = await this.requireConfig();
+        const evidence: ReleaseEvidence = {
+          id: this.deps.ids.next(),
+          kind: r.kind === 'LOAD_TEST' ? 'LOAD_TEST' : 'QA_RESULT',
+          outcome: r.passed ? 'PASSED' : 'FAILED',
+          ...(r.kind === 'LOAD_TEST' ? {} : { suiteId: r.suiteId }),
+          summary: `[Pipeline] ${r.kind.toLowerCase()} ${r.suiteId}: ${r.total - r.failed}/${r.total} passed`,
+          ...(r.url ? { url: r.url } : {}),
+          source: 'SIMULATOR',
+          submittedBy: SIMULATOR_ACTOR.accountId,
+          submittedAt: this.deps.clock.now().toISOString(),
+        };
+        const added = domain.addEvidence(release, evidence);
+        const events: Omit<AnyNewEvent, 'correlationId' | 'actor'>[] = [
+          this.event('ReleaseEvidenceAdded@1', release, {
+            ...ref(release),
+            evidenceId: evidence.id,
+            kind: evidence.kind,
+            outcome: evidence.outcome,
+          }),
+        ];
+        const out = added.reassess
+          ? await this.assessAndApply(added.release, active)
+          : { release: added.release, events: [] };
+        const saved: Release = { ...out.release, version: release.version + 1 };
+        return {
+          result: null,
+          writes: [this.write(saved, release.version)],
+          events: [...events, ...out.events],
+          policyVersion: active.version,
+          evidenceRefs: [evidence.id],
+        };
+      },
+    );
+    return { status: 'accepted', detail: `Release evidence recorded (${r.passed ? 'passed' : 'failed'}).` };
   }
 
   async cancel(actor: ActorContext, releaseId: string, expectedVersion: number, reason: string) {

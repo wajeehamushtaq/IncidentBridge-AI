@@ -42,6 +42,8 @@ import { affectedServices, dependenciesOf, mapSeverity } from '../domain/severit
 import type { DeploymentRecord, Incident, IncidentEvidence } from '../domain/types';
 
 export const INCIDENT_ENTITY = 'incidents';
+/** Postmortems are owned by Continuous Learning; closing an incident checks the publication status. */
+export const POSTMORTEM_ENTITY = 'postmortems';
 export const DEPLOYMENT_ENTITY = 'deployments';
 const INGEST_CLAIM_TTL = 7 * 24 * 3600;
 const MAX_RECORRELATE = 10;
@@ -69,7 +71,16 @@ export interface IncidentServiceDeps {
   ids: IdGenerator;
 }
 
-export type IncidentAction = 'triage' | 'startInvestigation' | 'addEvidence' | 'decideCause' | 'dismiss';
+export type IncidentAction =
+  | 'triage'
+  | 'startInvestigation'
+  | 'addEvidence'
+  | 'decideCause'
+  | 'dismiss'
+  | 'skipMitigation'
+  | 'confirmRestoration'
+  | 'close'
+  | 'reopen';
 
 export interface IncidentView {
   incident: Incident;
@@ -78,6 +89,8 @@ export interface IncidentView {
   serviceNames: Record<string, string>;
   commanderCandidates: string[];
   relatedDeployments: DeploymentRecord[];
+  /** Recovery checks the current user may submit (server-computed; the server re-checks on submit). */
+  submittableChecks: string[];
 }
 
 export interface IngestResult {
@@ -365,6 +378,244 @@ export class IncidentService {
     );
   }
 
+  // ---------------- RecoveryGuard ----------------
+
+  async skipMitigation(actor: ActorContext, incidentId: string, v: number, reason: string) {
+    return this.command(actor, 'incident.skipMitigation', incidentId, v, async (incident, active) => {
+      const next = domain.skipMitigation(
+        incident,
+        sanitizeText(reason, 1000),
+        active.config.recoveryRequirements[incident.severity],
+        this.deps.clock.now(),
+      );
+      return { incident: next, events: [this.verificationStartedEvent(next)] };
+    });
+  }
+
+  /** Submits evidence for one recovery check. Who may submit depends on the check (QA, owner, operations). */
+  async submitRecoveryCheck(
+    actor: ActorContext,
+    incidentId: string,
+    v: number,
+    input: { checkId: string; outcome: 'PASSED' | 'FAILED'; summary: string; url?: string },
+  ) {
+    return this.command(actor, 'recovery.submitEvidence', incidentId, v, async (incident, active) => {
+      const checkDef = incident.recovery?.checks.find((c) => c.id === input.checkId);
+      if (!checkDef) throw new AppError('VALIDATION_ERROR', `Unknown recovery check '${input.checkId}'.`);
+      this.assertMaySubmitRecovery(actor, checkDef.requirement, checkDef.serviceId, active);
+      const now = this.deps.clock.now();
+      const evidence: IncidentEvidence = {
+        id: this.deps.ids.next(),
+        kind:
+          checkDef.requirement === 'QA_REGRESSION_PASSED'
+            ? 'QA_RESULT'
+            : checkDef.requirement === 'MONITORING_HEALTHY'
+              ? 'HEALTH_SIGNAL'
+              : 'MANUAL_NOTE',
+        source: 'USER',
+        summary: sanitizeText(
+          `${input.checkId} ${input.outcome}: ${input.summary}${input.url ? ` (${input.url})` : ''}`,
+          1000,
+        ),
+        serviceId: checkDef.serviceId ?? incident.serviceIds[0] ?? null,
+        observedAt: now.toISOString(),
+        submittedBy: actor.accountId,
+        ref: input.checkId,
+      };
+      const withEvidence = domain.addEvidence(incident, evidence, now);
+      const next = domain.submitRecoveryCheck(
+        withEvidence,
+        input.checkId,
+        input.outcome,
+        {
+          by: actor.accountId,
+          evidenceRef: evidence.id,
+          observedAt: now,
+          note: sanitizeText(input.summary, 500),
+        },
+        now,
+      );
+      return {
+        incident: next,
+        events: this.recoveryEvents(incident, next, input.checkId, input.outcome),
+        evidenceRefs: [evidence.id],
+      };
+    });
+  }
+
+  async confirmRestoration(actor: ActorContext, incidentId: string, v: number) {
+    return this.command(actor, 'recovery.confirmRestoration', incidentId, v, async (incident) => {
+      const next = domain.confirmRestoration(incident, actor.accountId, this.deps.clock.now());
+      return {
+        incident: next,
+        events: [
+          evt('ServiceRestored@1', 'Incident', next.id, next.version + 1, {
+            ...ref(next),
+            confirmedBy: actor.accountId,
+            round: next.recovery?.round ?? 1,
+          }),
+        ],
+      };
+    });
+  }
+
+  async close(actor: ActorContext, incidentId: string, v: number) {
+    return this.command(actor, 'incident.close', incidentId, v, async (incident, active) => {
+      if (active.config.postmortemRequiredFor.includes(incident.severity)) {
+        const pm = await this.deps.store.getEntity<{ status: string }>(POSTMORTEM_ENTITY, incident.id);
+        if (pm?.payload.status !== 'PUBLISHED') {
+          throw new AppError(
+            'PRECONDITION_FAILED',
+            `A published postmortem is required to close a ${incident.severity} incident.`,
+          );
+        }
+      }
+      const next = domain.close(incident, this.deps.clock.now());
+      return {
+        incident: next,
+        events: [
+          evt('IncidentClosed@1', 'Incident', next.id, next.version + 1, {
+            ...ref(next),
+            reason: 'Restored and closed',
+          }),
+        ],
+      };
+    });
+  }
+
+  async reopen(actor: ActorContext, incidentId: string, v: number, reason: string) {
+    return this.command(actor, 'incident.reopen', incidentId, v, async (incident) => {
+      const clean = sanitizeText(reason, 1000);
+      const next = domain.reopen(incident, actor.accountId, clean, this.deps.clock.now());
+      return {
+        incident: next,
+        events: [
+          evt('IncidentReopened@1', 'Incident', next.id, next.version + 1, { ...ref(next), reason: clean }),
+        ],
+      };
+    });
+  }
+
+  /** CI/QA pipeline result for an incident's regression check (signed QaResult ingestion). */
+  async ingestQaForIncident(
+    incidentId: string,
+    r: { suiteId: string; passed: boolean; total: number; failed: number; url?: string },
+  ) {
+    const rec = await this.deps.store.getEntity<Incident>(INCIDENT_ENTITY, incidentId);
+    const incident = rec?.payload;
+    if (!incident) return { status: 'ignored' as const, detail: 'Unknown incident.' };
+    const check = incident.recovery?.checks.find((c) => c.requirement === 'QA_REGRESSION_PASSED');
+    if (incident.status !== 'VERIFYING' || !check || check.status !== 'MISSING') {
+      return { status: 'ignored' as const, detail: 'Incident is not awaiting a QA regression result.' };
+    }
+    const now = this.deps.clock.now();
+    const outcome = r.passed ? 'PASSED' : 'FAILED';
+    const evidence: IncidentEvidence = {
+      id: this.deps.ids.next(),
+      kind: 'QA_RESULT',
+      source: 'SIMULATOR',
+      summary: sanitizeText(
+        `Regression suite ${r.suiteId}: ${r.total - r.failed}/${r.total} passed${r.url ? ` (${r.url})` : ''}`,
+        500,
+      ),
+      serviceId: incident.serviceIds[0] ?? null,
+      observedAt: now.toISOString(),
+      submittedBy: SIMULATOR_ACTOR.accountId,
+      ref: check.id,
+    };
+    const next = domain.submitRecoveryCheck(
+      domain.addEvidence(incident, evidence, now),
+      check.id,
+      outcome,
+      {
+        by: SIMULATOR_ACTOR.accountId,
+        evidenceRef: evidence.id,
+        observedAt: now,
+        note: `${r.failed} failed`,
+      },
+      now,
+    );
+    const saved = { ...next, version: incident.version + 1 };
+    await this.deps.runner.execute(
+      {
+        actor: SIMULATOR_ACTOR,
+        actorType: 'simulator',
+        action: 'recovery.submitEvidence',
+        targetType: 'Incident',
+        targetId: incident.id,
+        correlationId: `incident:${incident.id}`,
+      },
+      async () => ({
+        result: null,
+        writes: [this.write(saved, incident.version)],
+        events: this.recoveryEvents(incident, saved, check.id, outcome),
+        evidenceRefs: [evidence.id],
+      }),
+    );
+    return { status: 'accepted' as const, detail: `QA regression ${outcome.toLowerCase()} for incident.` };
+  }
+
+  private assertMaySubmitRecovery(
+    actor: ActorContext,
+    requirement: string,
+    serviceId: string | null,
+    active: ActiveConfiguration,
+  ) {
+    if (requirement === 'QA_REGRESSION_PASSED' && !actor.roles.has('QA')) {
+      throw new AppError('FORBIDDEN', 'Not permitted.', [
+        'QA regression results can only be recorded by QA.',
+      ]);
+    }
+    if (requirement === 'SERVICE_OWNER_CONFIRMED') {
+      const owners = active.config.services.find((s) => s.id === serviceId)?.ownerAccountIds ?? [];
+      if (!owners.includes(actor.accountId)) {
+        throw new AppError('FORBIDDEN', 'Not permitted.', [
+          owners.length === 0
+            ? `No owner is registered for ${serviceId}. An admin must add ownerAccountIds in the service registry.`
+            : `Only a registered owner of ${serviceId} can confirm its recovery.`,
+        ]);
+      }
+    }
+    if (
+      requirement === 'MONITORING_HEALTHY' &&
+      !['OPS', 'DEVOPS', 'DEVELOPER', 'INCIDENT_COMMANDER'].some((r) => actor.roles.has(r as never))
+    ) {
+      throw new AppError('FORBIDDEN', 'Not permitted.', [
+        'Monitoring health can be confirmed by Ops, DevOps, developers or the incident commander.',
+      ]);
+    }
+  }
+
+  private verificationStartedEvent(i: Incident): NewEvt {
+    return evt('RecoveryVerificationStarted@1', 'Incident', i.id, i.version + 1, {
+      ...ref(i),
+      round: i.recovery?.round ?? 1,
+      checks: (i.recovery?.checks ?? []).map((c) => c.id),
+    });
+  }
+
+  private recoveryEvents(
+    before: Incident,
+    after: Incident,
+    checkId: string,
+    outcome: 'PASSED' | 'FAILED',
+  ): NewEvt[] {
+    const v = before.version + 1;
+    const events: NewEvt[] = [
+      evt('RecoveryEvidenceReceived@1', 'Incident', after.id, v, { ...ref(after), checkId, outcome }),
+    ];
+    if (after.recovery?.status === 'FAILED') {
+      events.push(
+        evt('RecoveryVerificationFailed@1', 'Incident', after.id, v, {
+          ...ref(after),
+          round: after.recovery.round,
+          failedChecks: after.recovery.checks.filter((c) => c.status === 'FAILED').map((c) => c.id),
+        }),
+      );
+    }
+    return events;
+  }
+
   async dismiss(actor: ActorContext, incidentId: string, v: number, reason: string) {
     return this.command(actor, 'incident.dismiss', incidentId, v, async (incident) => {
       const clean = sanitizeText(reason, 1000);
@@ -399,6 +650,7 @@ export class IncidentService {
             kind: 'HEALTH_SIGNAL',
             summary: `${event.data.healthy ? 'Healthy' : 'Unhealthy'}${event.data.summary ? `: ${event.data.summary}` : ''}`,
             observedAt: event.occurredAt,
+            health: event.data.healthy,
           });
         case 'EvidenceEvent':
           return await this.attachToOpenIncidents(event.type, event.data.service, {
@@ -694,7 +946,7 @@ export class IncidentService {
   private async attachToOpenIncidents(
     type: IngestionEvent['type'],
     serviceId: string,
-    e: { kind: IncidentEvidence['kind']; summary: string; observedAt: string },
+    e: { kind: IncidentEvidence['kind']; summary: string; observedAt: string; health?: boolean },
   ): Promise<IngestResult> {
     const active = await this.requireConfig();
     const open = await this.openIncidentsAffecting([serviceId], active);
@@ -710,10 +962,40 @@ export class IncidentService {
         observedAt: e.observedAt,
         submittedBy: SIMULATOR_ACTOR.accountId,
       };
-      const next = await this.recorrelate(
+      let next = await this.recorrelate(
         domain.addEvidence(incident, evidence, this.deps.clock.now()),
         active,
       );
+      const recoveryEvents: NewEvt[] = [];
+      // RecoveryGuard: a health signal for an observed service counts toward MONITORING_HEALTHY while verifying.
+      const monitoring = next.recovery?.checks.find((c) => c.requirement === 'MONITORING_HEALTHY');
+      if (
+        e.health !== undefined &&
+        next.status === 'VERIFYING' &&
+        monitoring?.status === 'MISSING' &&
+        next.serviceIds.includes(serviceId)
+      ) {
+        try {
+          const outcome = e.health ? 'PASSED' : 'FAILED';
+          const before = next;
+          next = domain.submitRecoveryCheck(
+            next,
+            monitoring.id,
+            outcome,
+            {
+              by: SIMULATOR_ACTOR.accountId,
+              evidenceRef: evidence.id,
+              observedAt: new Date(e.observedAt),
+              note: evidence.summary,
+            },
+            this.deps.clock.now(),
+          );
+          recoveryEvents.push(...this.recoveryEvents(before, next, monitoring.id, outcome));
+        } catch (err) {
+          // Stale health evidence (observed before the mitigation) is kept as evidence but does not satisfy the check.
+          if (!(err instanceof AppError && err.code === 'PRECONDITION_FAILED')) throw err;
+        }
+      }
       const saved = { ...next, version: incident.version + 1 };
       await this.deps.runner.execute(
         {
@@ -734,6 +1016,7 @@ export class IncidentService {
               kind: evidence.kind,
             }),
             this.classifiedEvent(saved),
+            ...recoveryEvents,
           ],
           evidenceRefs: [evidence.id],
         }),
@@ -932,6 +1215,30 @@ export class IncidentService {
       allowed.push('decideCause');
     }
     if (can('incident.dismiss') && cmds.includes('dismissAsFalsePositive')) allowed.push('dismiss');
+    if (can('incident.skipMitigation') && cmds.includes('noMitigationNeeded')) allowed.push('skipMitigation');
+    if (
+      can('recovery.confirmRestoration') &&
+      incident.status === 'VERIFYING' &&
+      incident.recovery?.status === 'READY'
+    ) {
+      allowed.push('confirmRestoration');
+    }
+    if (can('incident.close') && cmds.includes('close')) allowed.push('close');
+    if (can('incident.reopen') && cmds.includes('reopen')) allowed.push('reopen');
+    const submittableChecks =
+      incident.status === 'VERIFYING' && can('recovery.submitEvidence')
+        ? (incident.recovery?.checks ?? [])
+            .filter((c) => c.status === 'MISSING')
+            .filter((c) => {
+              try {
+                if (active) this.assertMaySubmitRecovery(actor, c.requirement, c.serviceId, active);
+                return !!active;
+              } catch {
+                return false;
+              }
+            })
+            .map((c) => c.id)
+        : [];
 
     return {
       incident,
@@ -947,6 +1254,7 @@ export class IncidentService {
         .filter((r) => r.roles.includes('INCIDENT_COMMANDER'))
         .map((r) => r.accountId),
       relatedDeployments: [],
+      submittableChecks,
     };
   }
 

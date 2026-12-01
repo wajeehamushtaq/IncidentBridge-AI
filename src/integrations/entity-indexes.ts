@@ -73,6 +73,18 @@ export const ENTITY_SCHEMAS: Record<string, EntityDef> = {
       'by-status-updated': { partition: ['status'], range: 'updatedAt' },
     },
   },
+  postmortems: {
+    attributes: { ...versioned, status: 'string', publishedAt: 'string' },
+    indexes: { 'by-status-published': { partition: ['status'], range: 'publishedAt' } },
+  },
+  proposals: {
+    attributes: { ...versioned, status: 'string' },
+    indexes: { 'by-status-updated': { partition: ['status'], range: 'updatedAt' } },
+  },
+  auditheads: {
+    attributes: { ...versioned },
+    indexes: { updatedAt: { partition: [], range: 'updatedAt' } },
+  },
   auditlog: {
     attributes: {
       at: 'string',

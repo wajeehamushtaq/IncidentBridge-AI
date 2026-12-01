@@ -22,7 +22,11 @@ export async function handler(event: AsyncEvent): Promise<InvocationError | unde
   let envelope: EventEnvelope | undefined;
   try {
     envelope = parseEvent(event.body);
-    const dispatch = createDomainEventHandler({ orchestration: svc.orchestration, log });
+    const dispatch = createDomainEventHandler({
+      orchestration: svc.orchestration,
+      learning: svc.learning,
+      log,
+    });
     const outcome = await consumeOnce(svc.kv, svc.clock, CONSUMER, envelope, dispatch);
     // Delivered: remove from the outbox so the reconciler does not re-push it.
     await svc.kv.delete(`outbox:${envelope.eventId}`);

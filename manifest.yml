@@ -221,6 +221,50 @@ app:
               - status
             range:
               - updatedAt
+      - name: postmortems
+        attributes:
+          version:
+            type: integer
+          updatedAt:
+            type: string
+          payload:
+            type: any
+          status:
+            type: string
+          publishedAt:
+            type: string
+        indexes:
+          - name: by-status-published
+            partition:
+              - status
+            range:
+              - publishedAt
+      - name: proposals
+        attributes:
+          version:
+            type: integer
+          updatedAt:
+            type: string
+          payload:
+            type: any
+          status:
+            type: string
+        indexes:
+          - name: by-status-updated
+            partition:
+              - status
+            range:
+              - updatedAt
+      - name: auditheads
+        attributes:
+          version:
+            type: integer
+          updatedAt:
+            type: string
+          payload:
+            type: any
+        indexes:
+          - updatedAt
       - name: diagnostics
         attributes:
           version:

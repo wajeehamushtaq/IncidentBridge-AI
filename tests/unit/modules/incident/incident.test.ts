@@ -135,3 +135,84 @@ describe('incident aggregate (docs/workflows/incident.md)', () => {
     });
   });
 });
+
+describe('recovery lifecycle on the incident (docs/workflows/recovery.md)', () => {
+  const reqs = ['MONITORING_HEALTHY', 'SERVICE_OWNER_CONFIRMED'] as const;
+  const investigating = () => {
+    const { triage: t, startInvestigation: s } = { triage, startInvestigation };
+    return s(t(base(), { severity: 'P1', commanderId: 'ic', now: NOW }), NOW);
+  };
+  const later = new Date(NOW.getTime() + 10 * 60_000);
+
+  it('skip mitigation requires a reason and starts verification round 1', async () => {
+    const { skipMitigation } = await import('../../../../src/modules/incident/domain/incident');
+    expect(() => skipMitigation(investigating(), 'no', reqs, NOW)).toThrow(/at least 10/);
+    const v = skipMitigation(investigating(), 'Failover healed the database', reqs, NOW);
+    expect(v).toMatchObject({
+      status: 'VERIFYING',
+      verificationRounds: 1,
+      recovery: { round: 1, status: 'NOT_READY' },
+    });
+  });
+
+  it('checks -> READY -> confirm (IC) -> RESTORED -> close; reopen invalidates recovery', async () => {
+    const m = await import('../../../../src/modules/incident/domain/incident');
+    let i = m.skipMitigation(investigating(), 'Failover healed the database', reqs, NOW);
+    expect(() => m.confirmRestoration(i, 'ic', later)).toThrow(
+      expect.objectContaining({ code: 'PRECONDITION_FAILED' }),
+    );
+    i = m.submitRecoveryCheck(
+      i,
+      'MONITORING_HEALTHY',
+      'PASSED',
+      { by: 'ops', evidenceRef: 'e', observedAt: later, note: '' },
+      later,
+    );
+    i = m.submitRecoveryCheck(
+      i,
+      'SERVICE_OWNER_CONFIRMED:booking-api',
+      'PASSED',
+      { by: 'owner', evidenceRef: 'e', observedAt: later, note: '' },
+      later,
+    );
+    i = m.confirmRestoration(i, 'ic', later);
+    expect(i).toMatchObject({ status: 'RESTORED', recovery: { status: 'CONFIRMED', confirmedBy: 'ic' } });
+    i = m.close(i, later);
+    expect(i.status).toBe('CLOSED');
+    const r = m.reopen(i, 'ic', 'Errors returned after closure', later);
+    expect(r).toMatchObject({ status: 'INVESTIGATING', recovery: null, closedAt: null, reopenCount: 1 });
+    expect(() => m.reopen(i, 'ic', 'short', later)).toThrow(/at least 10/);
+  });
+
+  it('a failed check sends the incident back to INVESTIGATING; a new round starts later', async () => {
+    const m = await import('../../../../src/modules/incident/domain/incident');
+    let i = m.skipMitigation(investigating(), 'Failover healed the database', reqs, NOW);
+    i = m.submitRecoveryCheck(
+      i,
+      'MONITORING_HEALTHY',
+      'FAILED',
+      { by: 'ops', evidenceRef: 'e', observedAt: later, note: 'p99 2s' },
+      later,
+    );
+    expect(i).toMatchObject({ status: 'INVESTIGATING', recovery: { status: 'FAILED' } });
+    expect(() =>
+      m.submitRecoveryCheck(
+        i,
+        'MONITORING_HEALTHY',
+        'PASSED',
+        { by: 'ops', evidenceRef: 'e', observedAt: later, note: '' },
+        later,
+      ),
+    ).toThrow(/VERIFYING/);
+    const again = m.skipMitigation(i, 'Second failover completed', reqs, later);
+    expect(again.verificationRounds).toBe(2);
+    expect(() =>
+      m.enterVerification(investigating(), {
+        requirements: reqs,
+        verifiedMitigation: null,
+        noMitigationReason: 'x',
+        now: NOW,
+      }),
+    ).toThrow(/VERIFYING/);
+  });
+});

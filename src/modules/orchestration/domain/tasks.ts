@@ -14,7 +14,9 @@ export interface ResponseTask {
   id: string;
   incidentId: string;
   origin:
-    { kind: 'POLICY'; policyId: string; taskKey: string } | { kind: 'MITIGATION'; mitigationId: string };
+    | { kind: 'POLICY'; policyId: string; taskKey: string }
+    | { kind: 'MITIGATION'; mitigationId: string }
+    | { kind: 'PREVENTION'; postmortemId: string; actionId: string };
   teamId: string;
   title: string;
   instructions: string;
@@ -174,4 +176,30 @@ export function applyJiraStatus(
     task.acknowledgedAt ?? (category === 'indeterminate' || category === 'done' ? now.toISOString() : null);
   if (status === task.status && acknowledgedAt === task.acknowledgedAt) return task;
   return { ...task, status, acknowledgedAt, updatedAt: now.toISOString() };
+}
+
+/** A preventive engineering task from a published postmortem, owned by the service's owner team. */
+export function planPreventionTask(
+  pm: { id: string; incidentId: string; title: string },
+  action: { id: string; title: string; serviceId: string },
+  config: OrganizationConfiguration,
+  now: Date,
+): ResponseTask {
+  const teamId =
+    config.services.find((s) => s.id === action.serviceId)?.ownerTeamId ??
+    config.teams[0]?.id ??
+    'unassigned';
+  return newTask(
+    {
+      id: taskId(pm.incidentId, 'prevention', action.id),
+      incidentId: pm.incidentId,
+      origin: { kind: 'PREVENTION', postmortemId: pm.id, actionId: action.id },
+      teamId,
+      title: `[Prevention] ${action.title}`.slice(0, 250),
+      instructions: `Preventive action from the postmortem of "${pm.title}". Until this is done, IncidentBridge raises the release risk of ${action.serviceId}.`,
+      dependsOn: [],
+    },
+    config,
+    now,
+  );
 }

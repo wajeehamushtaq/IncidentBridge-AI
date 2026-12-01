@@ -18,6 +18,10 @@ export interface AuditRecord {
   correlationId: string;
   policyVersion?: number;
   evidenceRefs: string[];
+  /** Hash chain fields, set by ChainedAuditStore (absent on records written before chaining). */
+  seq?: number;
+  prevHash?: string | null;
+  hash?: string;
 }
 
 export type AuditInput = Omit<AuditRecord, 'id' | 'at' | 'reasons' | 'evidenceRefs'> & {

@@ -122,15 +122,35 @@ export class ConfigurationService {
   /** expectedVersion is the active version the admin was looking at (0 = none). */
   async activate(actor: ActorContext, expectedVersion: number): Promise<{ version: number }> {
     await this.authorizeOrAudit(actor, 'config.activate');
-    const { store, kv, clock, ids } = this.deps;
-
-    const stored = await kv.get<StoredDraft>(DRAFT_KEY);
+    const stored = await this.deps.kv.get<StoredDraft>(DRAFT_KEY);
     if (!stored) throw new AppError('PRECONDITION_FAILED', 'Save a configuration draft before activating.');
+    return this.activateValidated(actor, stored.draft, expectedVersion, 'config.activate');
+  }
 
-    const result = validateConfiguration(stored.draft);
+  /**
+   * Activates a configuration derived by the application (e.g. an approved policy proposal) instead of the draft.
+   * The caller must already have authorized the actor for that action. Validation, versioning and audit are identical.
+   */
+  async activateDerived(
+    actor: ActorContext,
+    config: unknown,
+    expectedVersion: number,
+    action: string,
+  ): Promise<{ version: number }> {
+    return this.activateValidated(actor, config, expectedVersion, action);
+  }
+
+  private async activateValidated(
+    actor: ActorContext,
+    candidate: unknown,
+    expectedVersion: number,
+    action: string,
+  ): Promise<{ version: number }> {
+    const { store, clock, ids } = this.deps;
+    const result = validateConfiguration(candidate);
     if (!result.valid || !result.config) {
       const reasons = result.errors.map((e) => `${e.path}: ${e.message}`);
-      await store.commit({ audit: [this.audit(actor, 'FAILED', 'config.activate', reasons)] });
+      await store.commit({ audit: [this.audit(actor, 'FAILED', action, reasons)] });
       throw new AppError('VALIDATION_ERROR', 'The configuration draft is invalid.', reasons);
     }
 
@@ -177,7 +197,7 @@ export class ConfigurationService {
         },
         { entityName: CONFIG_ENTITY, key: `v${version}`, record, expectedVersion: null },
       ],
-      audit: [this.audit(actor, 'SUCCESS', 'config.activate', [], { policyVersion: version, correlationId })],
+      audit: [this.audit(actor, 'SUCCESS', action, [], { policyVersion: version, correlationId })],
       outbox: [event],
     });
 

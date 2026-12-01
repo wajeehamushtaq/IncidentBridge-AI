@@ -1,6 +1,7 @@
 /** Incident Management domain types (docs/architecture/domain-model.md, docs/specifications/incident-intelligence.md). */
 import type { AlertSignal, Severity } from '../../../platform/configuration/schema';
 import type { IncidentState } from '../../../platform/workflow/machines';
+import type { RecoveryVerification } from '../../recovery/domain/recovery';
 
 export const INCIDENT_EVIDENCE_KINDS = [
   'ALERT',
@@ -107,5 +108,8 @@ export interface Incident {
   updatedAt: string;
   closedAt: string | null;
   reopenCount: number;
+  /** Current (or last) recovery verification round. null until the incident first enters VERIFYING. */
+  recovery: RecoveryVerification | null;
+  verificationRounds: number;
   version: number;
 }
