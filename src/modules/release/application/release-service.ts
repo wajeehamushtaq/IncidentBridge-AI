@@ -64,7 +64,7 @@ export interface ReleaseSummary {
 
 const toRecord = (r: Release): EntityRecord<Release> => ({
   version: r.version,
-  updatedAt: Date.parse(r.updatedAt),
+  updatedAt: r.updatedAt,
   payload: r,
   status: r.status,
   band: r.assessment?.band ?? 'NONE',

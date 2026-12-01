@@ -40,7 +40,7 @@ export function createAuditRecord(input: AuditInput, id: string, at: Date): Audi
 
 /** Flattened, indexed form of an audit record. The full record is kept in `payload` (docs/architecture/data-model.md). */
 export const toAuditEntity = (a: AuditRecord) => ({
-  at: Date.parse(a.at),
+  at: a.at, // ISO-8601 string: sorts chronologically; ms numbers overflow Forge's 32-bit integer
   correlationId: a.correlationId,
   targetId: a.targetId,
   action: a.action,

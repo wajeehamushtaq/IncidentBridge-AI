@@ -1,22 +1,76 @@
 /**
- * Custom Entity Store index definitions. They MUST mirror `app.storage.entities` in manifest.yml.
- * The in-memory adapter uses them to behave like Forge, and tests/contract/manifest.test.ts checks they match the manifest.
+ * Custom Entity Store schema mirror. It MUST match `app.storage.entities` in manifest.yml
+ * (enforced by tests/contract/manifest.test.ts).
+ * The in-memory adapter enforces these attribute types the way Forge does, so a type mistake fails
+ * in unit tests before it reaches the site. Forge `integer` is 32-bit (verified on site 2026-12-01).
  */
+export type AttributeType = 'string' | 'integer' | 'float' | 'boolean' | 'any';
+
 export interface IndexDef {
   partition: string[];
   range: string;
 }
 
-export const ENTITY_INDEXES: Record<string, Record<string, IndexDef>> = {
-  orgconfig: { updatedAt: { partition: [], range: 'updatedAt' } },
-  selftest: { updatedAt: { partition: [], range: 'updatedAt' } },
+export interface EntityDef {
+  attributes: Record<string, AttributeType>;
+  indexes: Record<string, IndexDef>;
+}
+
+const versioned = { version: 'integer', updatedAt: 'string', payload: 'any' } as const;
+
+export const ENTITY_SCHEMAS: Record<string, EntityDef> = {
+  orgconfig: { attributes: { ...versioned }, indexes: { updatedAt: { partition: [], range: 'updatedAt' } } },
+  selftest: { attributes: { ...versioned }, indexes: { updatedAt: { partition: [], range: 'updatedAt' } } },
   release: {
-    'by-updated': { partition: [], range: 'updatedAt' },
-    'by-status-updated': { partition: ['status'], range: 'updatedAt' },
+    attributes: { ...versioned, status: 'string', band: 'string', primaryServiceId: 'string' },
+    indexes: {
+      'by-updated': { partition: [], range: 'updatedAt' },
+      'by-status-updated': { partition: ['status'], range: 'updatedAt' },
+    },
   },
   audit: {
-    'by-correlation-at': { partition: ['correlationId'], range: 'at' },
-    'by-target-at': { partition: ['targetId'], range: 'at' },
-    'by-at': { partition: [], range: 'at' },
+    attributes: {
+      at: 'string',
+      correlationId: 'string',
+      targetId: 'string',
+      action: 'string',
+      outcome: 'string',
+      payload: 'any',
+    },
+    indexes: {
+      'by-correlation-at': { partition: ['correlationId'], range: 'at' },
+      'by-target-at': { partition: ['targetId'], range: 'at' },
+      'by-at': { partition: [], range: 'at' },
+    },
   },
 };
+
+export const ENTITY_INDEXES: Record<string, Record<string, IndexDef>> = Object.fromEntries(
+  Object.entries(ENTITY_SCHEMAS).map(([name, def]) => [name, def.indexes]),
+);
+
+const INT32_MIN = -2_147_483_648;
+const INT32_MAX = 2_147_483_647;
+
+/** Returns violations of the Forge attribute typing rules for one entity value (empty = valid). */
+export function checkEntityValue(entityName: string, value: Record<string, unknown>): string[] {
+  const def = ENTITY_SCHEMAS[entityName];
+  if (!def) return [`Unknown entity '${entityName}' (not declared in manifest.yml).`];
+  const problems: string[] = [];
+  for (const [attr, v] of Object.entries(value)) {
+    const type = def.attributes[attr];
+    if (!type) {
+      problems.push(`${entityName}.${attr} is not a declared attribute.`);
+      continue;
+    }
+    if (v === undefined || v === null || type === 'any') continue;
+    const ok =
+      (type === 'string' && typeof v === 'string') ||
+      (type === 'boolean' && typeof v === 'boolean') ||
+      (type === 'float' && typeof v === 'number' && Number.isFinite(v)) ||
+      (type === 'integer' && Number.isInteger(v) && (v as number) >= INT32_MIN && (v as number) <= INT32_MAX);
+    if (!ok)
+      problems.push(`Data type for property "${attr}" is defined as "${type}" (got ${JSON.stringify(v)}).`);
+  }
+  return problems;
+}

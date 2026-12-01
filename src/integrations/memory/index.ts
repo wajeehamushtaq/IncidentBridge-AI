@@ -5,7 +5,7 @@
  * - a transaction holds at most 25 operations.
  */
 import { AUDIT_ENTITY, toAuditEntity, type AuditRecord } from '../../platform/audit/audit-record';
-import { ENTITY_INDEXES } from '../entity-indexes';
+import { checkEntityValue, ENTITY_INDEXES } from '../entity-indexes';
 import type { EventEnvelope } from '../../platform/events/envelope';
 import type {
   Clock,
@@ -115,6 +115,14 @@ export class InMemoryTransactionalStore implements TransactionalStore, EntityQue
         `Unit of work has ${ops} operations; the limit is ${MAX_TRANSACTION_OPS}.`,
       );
     }
+    // Forge rejects values that do not match the declared attribute types (HTTP 400/422). Mirror that.
+    const typeProblems = [
+      ...writes.flatMap((w) => checkEntityValue(w.entityName, w.record)),
+      ...audit.flatMap((a) => checkEntityValue(AUDIT_ENTITY, toAuditEntity(a))),
+    ];
+    if (typeProblems.length > 0) {
+      throw new AppError('DEPENDENCY_UNAVAILABLE', 'Storage request failed.', typeProblems);
+    }
     // Check every condition before writing anything (all or nothing).
     for (const w of writes) {
       if (w.expectedVersion === undefined) continue;
@@ -156,7 +164,9 @@ export class InMemoryTransactionalStore implements TransactionalStore, EntityQue
       .map(([, v]) => v)
       .filter((r) => def.partition.every((p, i) => r[p] === o.partition?.[i]))
       .sort((a, b) => {
-        const d = Number(a[def.range]) - Number(b[def.range]);
+        const x = a[def.range] as string | number;
+        const y = b[def.range] as string | number;
+        const d = x < y ? -1 : x > y ? 1 : 0;
         return o.sort === 'DESC' ? -d : d;
       });
     const start = o.cursor ? Number(o.cursor) : 0;

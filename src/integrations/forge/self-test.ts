@@ -31,7 +31,11 @@ const rawError = (err: unknown): string => {
 };
 
 type V = EntityRecord;
-const rec = (version: number, id: string): V => ({ version, updatedAt: Date.now(), payload: { id } });
+const rec = (version: number, id: string): V => ({
+  version,
+  updatedAt: new Date().toISOString(),
+  payload: { id },
+});
 
 async function probe(
   checks: SelfTestCheck[],

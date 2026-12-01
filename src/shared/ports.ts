@@ -28,7 +28,8 @@ export interface KeyValueStore {
  */
 export interface EntityRecord<P = unknown> {
   version: number;
-  updatedAt: number;
+  /** ISO-8601 UTC timestamp (string). Forge `integer` is 32-bit, so millisecond timestamps do not fit. */
+  updatedAt: string;
   payload: P;
   [indexField: string]: unknown;
 }

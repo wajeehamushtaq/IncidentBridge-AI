@@ -145,7 +145,7 @@ export class ConfigurationService {
       ids.next(),
       now,
     );
-    const record = { version, updatedAt: now.getTime(), payload: active };
+    const record = { version, updatedAt: now.toISOString(), payload: active };
 
     await store.commit({
       writes: [

@@ -46,7 +46,7 @@ app:
           version:
             type: integer
           updatedAt:
-            type: integer
+            type: string
           payload:
             type: any
         indexes:
@@ -54,7 +54,7 @@ app:
       - name: audit
         attributes:
           at:
-            type: integer
+            type: string
           correlationId:
             type: string
           targetId:
@@ -84,7 +84,7 @@ app:
           version:
             type: integer
           updatedAt:
-            type: integer
+            type: string
           payload:
             type: any
           status:
@@ -107,7 +107,7 @@ app:
           version:
             type: integer
           updatedAt:
-            type: integer
+            type: string
           payload:
             type: any
         indexes:
