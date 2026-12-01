@@ -8,7 +8,7 @@
 | Phase | Target dates | Status |
 |---|---|---|
 | 0 Specifications | Nov 26–27 | ☑ Done (commit `docs: Phase 0 …`) |
-| 1 Foundation | Nov 28–30 | ◐ Code complete and registered. The on-site check waits on the CI deploy (secrets) |
+| 1 Foundation | Nov 28–30 | ◐ Deployed and installed on the dev site (2026-12-01). Awaiting the on-site self-test and Rovo check |
 | 2 ReleaseGuard | Dec 1–4 | ◐ Code complete locally (174 tests). Site demo pending deploy |
 | 3 Incident Intelligence | Dec 5–8 | ☐ |
 | 4 Orchestration + Mitigation | Dec 9–12 | ☐ |
@@ -44,7 +44,7 @@ Legend:
 
 ## Blockers
 1. ~~App registration~~. Done 2026-11-27 (app id `ebb52597-…`). Environments: development, staging, production.
-3. **Repository secrets for CI deploy (user action).** `FORGE_EMAIL` and `FORGE_API_TOKEN`. Steps: `docs/setup/getting-started.md` Part 5. This blocks the first deploy and install, the on-site self-test, and the Scenario 1 demo on the site.
+3. ~~Repository secrets for CI deploy~~. Added 2026-12-01. Deploy run 46591581707 linted, deployed and installed on `one-atlas-uydc.atlassian.net`.
 2. **Network blocked by Atlassian's firewall (AWS WAF "Human Verification").** Since 2026-11-27, requests from this machine's IP get an HTTP 405 captcha page from developer.atlassian.com, from the Forge runtime CDN (`forge-node-runtime.prod-east.frontend.public.atl-paas.net`) and from the demo site itself. `api.atlassian.com` still works.
    - Effect: `forge lint` crashes (it downloads API specifications from developer.atlassian.com), and `forge deploy` fails while fetching the runtime component.
    - The user's browser on the same network passes (2026-12-01: `/status` returns RUNNING), so the WAF blocks non-browser clients from this IP.

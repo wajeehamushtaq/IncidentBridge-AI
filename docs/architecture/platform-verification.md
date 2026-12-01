@@ -91,7 +91,7 @@ These packages were installed: `@forge/kvs` 2.1.x, `@forge/events` 3.0.x, `@forg
 ## Still to verify (Phase 1)
 
 - [ ] **On the site:** run Admin → "Run storage self-test" and record the results here. It covers FAIL_IF_EXISTS, a duplicate create, a stale update, and the raw error codes.
-- [ ] Manifest validation with `forge lint`, after registration. Open questions: the custom-entity `any` attribute type and the index syntax.
+- [x] Manifest validation: `forge lint -e development` gave "No issues found" in CI (run 46591581707, 2026-12-01). Custom-entity `type: any` attributes and the index syntax (plain string, or `name`/`partition`/`range`) are accepted. Deploy validated the manifest and installed with the scopes `read:jira-work`, `read:jira-user`, `storage:app`.
 - [ ] The Jira `mypermissions` endpoint scope (`read:jira-user` vs `read:jira-work`).
 
 - [ ] KVS transaction API detail page (P9): the exact `.check` condition syntax for entities.
