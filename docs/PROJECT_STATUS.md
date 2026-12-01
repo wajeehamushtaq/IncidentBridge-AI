@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-01. **Current phase:** 4 (Team Orchestrator and Mitigation). The code is complete locally (291 tests). Verification on the site needs the NEX project and the updated template.
+**Last updated:** 2026-12-01. **Current phase:** 5 (Recovery, Audit, Learning), in progress.
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -11,7 +11,7 @@
 | 1 Foundation | Nov 28–30 | ☑ Verified on site 2026-12-01: 9/9 storage self-test checks pass, configuration v1 activated, identity and roles resolved, Rovo **enabled** |
 | 2 ReleaseGuard | Dec 1–4 | ◐ Deployed. Release flow verified by 181 automated tests; end-to-end Scenario 1 on the site still to be walked through with multiple test users |
 | 3 Incident Intelligence | Dec 5–8 | ☑ Verified on site 2026-12-01: signed ingestion live; Scenarios 2, 3, 4 and 6 run through the real web trigger; bad signature returns 401 and replay returns 401. Two site-only bugs found and fixed (legacy config defaults, empty-string attribute) |
-| 4 Orchestration + Mitigation | Dec 9–12 | ◐ Code complete (291 tests). On-site check of real Jira issue creation pending |
+| 4 Orchestration + Mitigation | Dec 9–12 | ☑ Verified on site 2026-12-01: triage of a simulated P1 created 5 real Jira issues (NEX-1..5) as the app, with dependency link and cross-team blocker; audit shows tasks.update per issue. Mitigation approval flow needs multiple test users (pending walkthrough) |
 | 5 Recovery, Audit, Learning | Dec 13–15 | ☐ |
 | 6 Rovo | Dec 16–17 | ☐ |
 | 7 Hardening | Dec 18–19 | ☐ |
@@ -82,6 +82,7 @@ Legend:
 - 2026-12-01: Jira issues are created as the app (not the triggering user). Notifications use Jira's native assignment notifications (the notify API is deferred).
 
 ## Known limitations
+- The UI shows raw Atlassian account IDs (e.g. Commander). Display-name resolution is planned for Phase 7 polish.
 - Escalation timers (C-5) are deferred.
 - The configuration on the site predates response policies. Reload the NexaWork template to get them (setup guide Part 8).
 - Infrastructure or health evidence for a shared dependency (e.g. Database Infrastructure) is attached to every open incident whose services depend on it. This is by design (impact propagation), but it can add noise when many incidents are open.
