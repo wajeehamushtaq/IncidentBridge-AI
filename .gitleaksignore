@@ -1,0 +1,3 @@
+# Synthetic AWS-style key fixture in a redaction unit test (not a real credential).
+# The literal was removed in a later commit; this entry covers the historical commit only.
+14ae3461ec0d73aece3218a2c869133fb286b9d2:tests/unit/shared/text.test.ts:aws-access-token:11

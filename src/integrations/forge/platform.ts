@@ -48,11 +48,9 @@ export class ForgeJiraIssueLookup implements JiraIssueLookup {
   async lookup(keys: string[]): Promise<{ found: LinkedJiraIssue[]; missing: string[] }> {
     const results = await Promise.all(
       keys.map(async (key) => {
-        const res = await api
-          .asUser()
-          .requestJira(route`/rest/api/3/issue/${key}?fields=summary,status`, {
-            headers: { Accept: 'application/json' },
-          });
+        const res = await api.asUser().requestJira(route`/rest/api/3/issue/${key}?fields=summary,status`, {
+          headers: { Accept: 'application/json' },
+        });
         if (res.status === 404 || res.status === 403 || res.status === 401) return { key, issue: null };
         if (!res.ok) throw new AppError('DEPENDENCY_UNAVAILABLE', `Jira lookup failed (HTTP ${res.status}).`);
         const body = (await res.json()) as {
