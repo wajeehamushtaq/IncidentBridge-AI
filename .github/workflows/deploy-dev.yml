@@ -79,7 +79,7 @@ jobs:
           fi
 
       - name: Forge lint
-        run: forge lint -e development
+        run: forge lint -e development --verbose 2>&1 | tee lint.log | grep -E 'error|warning|approval|"rule"|reference|No issues' ; test ${PIPESTATUS[0]} -eq 0
 
       - name: Forge deploy (development)
         run: forge deploy -e development --non-interactive
