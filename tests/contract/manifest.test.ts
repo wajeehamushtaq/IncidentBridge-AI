@@ -79,3 +79,12 @@ describe('entity value type checks (mirror of Forge, verified on site)', () => {
     expect(checkEntityValue('nope', {})[0]).toMatch(/Unknown entity/);
   });
 });
+
+describe('manifest module keys', () => {
+  it('are unique across all modules (Forge lint rule valid-module-required)', () => {
+    const keys = Object.values(manifest.modules).flatMap((mods) =>
+      (mods as { key: string }[]).map((m) => m.key),
+    );
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});

@@ -13,7 +13,7 @@ modules:
       title: IncidentBridge AI
   webtrigger:
     - key: ingest
-      function: ingest
+      function: ingest-handler
       urlFormat: v2
       response:
         type: dynamic
@@ -24,7 +24,7 @@ modules:
   function:
     - key: resolver
       handler: index.resolverHandler
-    - key: ingest
+    - key: ingest-handler
       handler: index.ingestHandler
     - key: domain-events
       handler: index.domainEventsHandler
