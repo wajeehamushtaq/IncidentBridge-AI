@@ -97,6 +97,9 @@ These packages were installed: `@forge/kvs` 2.1.x, `@forge/events` 3.0.x, `@forg
 | S3 | A failed transaction condition returns `CONDITIONAL_CHECK_FAILED status=400` ("conditional check … or optimistic locking") | `classifyKvsError` must map this code to CONFLICT. Done in this fix |
 | S4 | **Deployed custom entities cannot be retyped or removed.** Deploy fails with `ENTITY_VALIDATION_ERROR` ("Failed to validate custom entities") and gives no field detail | Entities were renamed (configuration, auditlog, releases, diagnostics). The originals stay declared as unused legacy entities. **Design entity schemas carefully before the first production deploy** |
 | S5 | Plain-key-only transactions work | Confirmed |
+| S6 | **Empty-string custom-entity attribute values are rejected** (`UNPROCESSABLE_ENTITY`, found when a deployment had no `completedAt` yet) | Optional attributes are omitted instead of set to `''`. The in-memory store enforces this |
+| S7 | Web trigger URLs (`*.webtrigger.atlassian.app`) are reachable from the developer's network, unlike developer.atlassian.com. Without the secret the trigger answers 503 (fail closed) | The simulator can run locally or from the `simulate.yml` workflow |
+| S8 | `forge variables set --encrypt --read-secret-value` (secret read from stdin) works from CI. The value takes effect on the next deploy | The deploy workflow sets `INGEST_HMAC_SECRET` before `forge deploy` |
 
 ## Still to verify (Phase 1)
 

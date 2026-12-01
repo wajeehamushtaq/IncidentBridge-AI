@@ -70,6 +70,10 @@ describe('entity value type checks (mirror of Forge, verified on site)', () => {
     expect(checkEntityValue('configuration', { updatedAt: 123 })[0]).toMatch(/"string"/);
   });
 
+  it('rejects empty-string attribute values (verified on site)', () => {
+    expect(checkEntityValue('deployments', { completedAt: '' })[0]).toMatch(/empty string/);
+  });
+
   it('refuses writes to legacy entities', () => {
     expect(checkEntityValue('orgconfig', { version: 1 })[0]).toMatch(/legacy/);
   });

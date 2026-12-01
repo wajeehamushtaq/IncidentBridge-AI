@@ -134,6 +134,11 @@ export function checkEntityValue(entityName: string, value: Record<string, unkno
       continue;
     }
     if (v === undefined || v === null || type === 'any') continue;
+    if (v === '') {
+      // Verified on site 2026-12-01: empty-string attribute values are rejected (UNPROCESSABLE_ENTITY).
+      problems.push(`Property "${attr}" must not be an empty string (omit it instead).`);
+      continue;
+    }
     const ok =
       (type === 'string' && typeof v === 'string') ||
       (type === 'boolean' && typeof v === 'boolean') ||

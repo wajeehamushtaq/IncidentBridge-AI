@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-01. **Current phase:** 3 (Incident Intelligence). The code is complete and tested locally (248 tests), and deployment goes through CI. Signed ingestion on the site needs the `INGEST_HMAC_SECRET` repository secret.
+**Last updated:** 2026-12-01. **Current phase:** 3 (Incident Intelligence), verified on the site. Next is Phase 4 (orchestration and mitigation), awaiting approval.
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -10,7 +10,7 @@
 | 0 Specifications | Nov 26–27 | ☑ Done (commit `docs: Phase 0 …`) |
 | 1 Foundation | Nov 28–30 | ☑ Verified on site 2026-12-01: 9/9 storage self-test checks pass, configuration v1 activated, identity and roles resolved, Rovo **enabled** |
 | 2 ReleaseGuard | Dec 1–4 | ◐ Deployed. Release flow verified by 181 automated tests; end-to-end Scenario 1 on the site still to be walked through with multiple test users |
-| 3 Incident Intelligence | Dec 5–8 | ◐ Code complete (248 tests, including the simulator-to-ingestion contract test). On-site check waits on the ingestion secret |
+| 3 Incident Intelligence | Dec 5–8 | ☑ Verified on site 2026-12-01: signed ingestion live; Scenarios 2, 3, 4 and 6 run through the real web trigger; bad signature returns 401 and replay returns 401. Two site-only bugs found and fixed (legacy config defaults, empty-string attribute) |
 | 4 Orchestration + Mitigation | Dec 9–12 | ☐ |
 | 5 Recovery, Audit, Learning | Dec 13–15 | ☐ |
 | 6 Rovo | Dec 16–17 | ☐ |
@@ -74,7 +74,10 @@ Legend:
 - 2026-12-01: ADR-0009 processes ingestion synchronously and idempotently in the web trigger, instead of queueing first.
 - 2026-12-01: Causes are confirmed or rejected by the IC or a service owner, and human decisions survive re-correlation.
 
+- 2026-12-01: Stored configurations are upgraded on read (new fields get defaults; a missing `severityRules` gets the standard rules).
+
 ## Known limitations
+- Infrastructure or health evidence for a shared dependency (e.g. Database Infrastructure) is attached to every open incident whose services depend on it. This is by design (impact propagation), but it can add noise when many incidents are open.
 - Ingestion bursts are bounded by platform rate limits (no buffering queue in front of processing, ADR-0009).
 - Evidence-ranking constants are fixed in code, not configurable (MVP).
 - Jira-event-based incident detection (B-8) is deferred.
