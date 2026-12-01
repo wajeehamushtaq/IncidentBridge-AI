@@ -143,6 +143,14 @@ export function validateConfiguration(input: unknown): ValidationResult {
       message: 'Band thresholds must be strictly ascending (medium < high < critical).',
     });
   }
+  c.riskConfig.freezeWindows.forEach((w, i) => {
+    if (Date.parse(w.end) <= Date.parse(w.start)) {
+      errors.push({
+        path: `riskConfig.freezeWindows[${i}]`,
+        message: 'Freeze window must end after it starts.',
+      });
+    }
+  });
   c.riskConfig.gates.forEach((g, i) => {
     const unknown = (g.when.serviceIds ?? []).filter((s) => !serviceIds.has(s));
     if (unknown.length > 0) {

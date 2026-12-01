@@ -16,6 +16,8 @@ export default defineConfig({
         'src/platform/authorization/**': { branches: 90, lines: 90 },
         'src/platform/configuration/**': { branches: 90, lines: 90 },
         'src/platform/policy/**': { branches: 90, lines: 90 },
+        'src/modules/risk/domain/**': { branches: 90, lines: 90 },
+        'src/modules/release/domain/**': { branches: 90, lines: 90 },
       },
     },
   },

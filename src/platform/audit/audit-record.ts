@@ -37,3 +37,14 @@ export function createAuditRecord(input: AuditInput, id: string, at: Date): Audi
     evidenceRefs: input.evidenceRefs ?? [],
   };
 }
+
+/** Flattened, indexed form of an audit record. The full record is kept in `payload` (docs/architecture/data-model.md). */
+export const toAuditEntity = (a: AuditRecord) => ({
+  at: Date.parse(a.at),
+  correlationId: a.correlationId,
+  targetId: a.targetId,
+  action: a.action,
+  outcome: a.outcome,
+  payload: a,
+});
+export const AUDIT_ENTITY = 'audit';

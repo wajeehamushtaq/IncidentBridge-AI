@@ -24,7 +24,7 @@ export const PERMISSIONS = {
   'release.list': { roles: ALL },
   'release.get': { roles: ALL },
   'release.create': { roles: ['RELEASE_MANAGER', 'DEVELOPER'] },
-  'release.addEvidence': { roles: ['DEVELOPER', 'QA', 'RELEASE_MANAGER', 'DEVOPS'] },
+  'release.addEvidence': { roles: ['DEVELOPER', 'QA', 'RELEASE_MANAGER', 'DEVOPS', 'ENG_MANAGER'] },
   'release.submitForAssessment': { roles: ['RELEASE_MANAGER', 'DEVELOPER'] },
   'release.approve': { roles: ['RELEASE_MANAGER', 'ENG_MANAGER', 'QA'], predicates: ['notCreator'] },
   'release.reject': { roles: ['RELEASE_MANAGER', 'ENG_MANAGER'] },

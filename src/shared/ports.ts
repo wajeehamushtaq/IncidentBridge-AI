@@ -65,3 +65,19 @@ export interface EventPublisher {
 export interface PlatformIdentity {
   isJiraAdmin(accountId: string): Promise<boolean>;
 }
+
+export interface EntityListOptions {
+  index: string;
+  partition?: (string | number)[];
+  limit: number;
+  cursor?: string;
+  sort?: 'ASC' | 'DESC';
+}
+
+/** Index-based listing (eventually consistent in Forge, so never use it for workflow guards). */
+export interface EntityQuery {
+  list<P>(
+    entityName: string,
+    options: EntityListOptions,
+  ): Promise<{ items: EntityRecord<P>[]; cursor?: string }>;
+}

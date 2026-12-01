@@ -43,6 +43,30 @@
   - A score in the CRITICAL band also blocks, unless the policy grants an override role (none by default).
 - **Explanation:** every factor and gate carries a plain-language `explanation` and `evidenceRefs`.
 
+## Implementation decisions (Phase 2)
+
+These details were settled during implementation. Tests cover each one.
+
+- **Recurrence matching:** a past incident counts as a match when it shares at least one service **and** at least one tag with the release, within the last 180 days. A release with no tags matches nothing, but its open prevention actions still raise the factor. When history is unavailable, the factor is UNKNOWN.
+- **Dependency impact:** the number of *transitive* dependents of the changed services, divided by the number of other registered services.
+- **QA coverage:** the latest result per required suite wins. When no suites are declared, any passing QA result covers it.
+- **Business timing:** uses `riskConfig.freezeWindows[]` (new configuration field, validated: end must be after start).
+- **Approval:** each approval satisfies exactly **one** remaining required role. N required roles therefore need N different people, and the creator is never one of them.
+- **Who may submit each evidence kind** (`EVIDENCE_SUBMITTER_ROLES`):
+
+  | Kind | Allowed roles | Extra rule |
+  |---|---|---|
+  | QA_RESULT, LOAD_TEST | QA, DEVOPS, DEVELOPER | |
+  | ROLLBACK_PLAN | DEVELOPER, DEVOPS, RELEASE_MANAGER | |
+  | RISK_ACCEPTANCE | ENG_MANAGER | Never the release creator |
+  | PREVENTION_DONE | ENG_MANAGER, RELEASE_MANAGER | Never the release creator |
+  | MANUAL_NOTE | anyone allowed to add evidence | |
+- **Evidence text:** control characters are stripped, common secret patterns are redacted (`[REDACTED]`), and the text is capped at 2,000 characters.
+- **ASSESSING is transient:** assessment runs synchronously within the same command, so a stored release is never left in ASSESSING.
+- **History source:** `history:service:{serviceId}` in KVS (`KvReliabilityHistory`).
+  - Phase 2: written only by the admin demo seed (`demo.seedHistory`, which requires demoMode).
+  - Phase 5: IncidentMemory will write it when postmortems are published.
+
 ## Acceptance criteria
 See `../workflows/release.md` for the transition criteria. In addition:
 - **Given** all factors are KNOWN and LOW, with a total score of 12, **When** a mandatory gate is UNKNOWN, **Then** the decision is BLOCKED and the gate is listed first.

@@ -69,7 +69,10 @@ sequenceDiagram
 | ReleaseCandidateCreated | release.create | audit only | eventId |
 | ReleaseRiskAssessed | risk.assess | audit, UI | releaseId+evidenceHash |
 | ReleaseApprovalRequested | release.requestApproval | Jira comment on linked issue (optional) | eventId |
+| ReleaseEvidenceAdded | release.addEvidence | audit; later phases may notify | evidenceId |
+| ReleaseApprovalRecorded | release.approve (partial) | audit | releaseId+version |
 | ReleaseApproved | release.approve | audit | releaseId+version |
+| ReleaseRejected / ReleaseCancelled | release.reject / release.cancel | audit | releaseId+version |
 | ReleaseBlocked | risk.assess / release.approve | audit | releaseId+version |
 | DeploymentStarted / Completed / Failed | ingest (simulator) | release state; Completed opens the correlation window | deploymentId+type |
 | MonitoringAlertReceived | ingest | incident.declareOrMerge | source+alertId |

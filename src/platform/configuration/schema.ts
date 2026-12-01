@@ -109,13 +109,19 @@ export const configurationSchema = z.strictObject({
       critical: z.number().min(1).max(100),
     }),
     gates: z.array(gateSchema).max(50),
+    /** Change-freeze or peak-business windows (business_timing factor). */
+    freezeWindows: z
+      .array(z.strictObject({ name, start: z.iso.datetime(), end: z.iso.datetime() }))
+      .max(50)
+      .default([]),
   }),
   approvalPolicy: z.strictObject({
+    /** Each required role must be satisfied by a different approver (separation of duties). */
     release: z.strictObject({
-      LOW: z.array(role),
-      MEDIUM: z.array(role),
-      HIGH: z.array(role),
-      CRITICAL: z.array(role),
+      LOW: z.array(role).min(1),
+      MEDIUM: z.array(role).min(1),
+      HIGH: z.array(role).min(1),
+      CRITICAL: z.array(role).min(1),
     }),
     mitigation: severityRecord(z.array(role)),
     approvalTtlMinutes: z.int().min(5).max(1440),

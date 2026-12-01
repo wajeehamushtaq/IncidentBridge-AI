@@ -6,15 +6,44 @@ import { z } from 'zod';
 import { AppError } from '../../shared/result';
 import { envelopeSchema, type EventActor, type EventEnvelope } from './envelope';
 
+const releaseRef = { releaseId: z.string().min(1), name: z.string() };
+const band = z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
+
 export const EVENT_SCHEMAS = {
   'PolicyActivated@1': z.strictObject({
     policyType: z.enum(['organization-configuration']),
     version: z.int().min(1),
     previousVersion: z.int().min(0),
   }),
+  'ReleaseCandidateCreated@1': z.strictObject({ ...releaseRef, serviceIds: z.array(z.string()) }),
+  'ReleaseEvidenceAdded@1': z.strictObject({
+    ...releaseRef,
+    evidenceId: z.string(),
+    kind: z.string(),
+    outcome: z.enum(['PASSED', 'FAILED', 'INFO']),
+  }),
+  'ReleaseRiskAssessed@1': z.strictObject({
+    ...releaseRef,
+    score: z.number().min(0).max(100),
+    band,
+    decision: z.enum(['ELIGIBLE', 'BLOCKED']),
+    configVersion: z.int().min(1),
+  }),
+  'ReleaseBlocked@1': z.strictObject({ ...releaseRef, reasons: z.array(z.string()) }),
+  'ReleaseApprovalRequested@1': z.strictObject({ ...releaseRef, requiredRoles: z.array(z.string()) }),
+  'ReleaseApprovalRecorded@1': z.strictObject({
+    ...releaseRef,
+    approverAccountId: z.string(),
+    satisfiedRole: z.string(),
+    remainingRoles: z.array(z.string()),
+  }),
+  'ReleaseApproved@1': z.strictObject({ ...releaseRef, approverAccountIds: z.array(z.string()) }),
+  'ReleaseRejected@1': z.strictObject({ ...releaseRef, reason: z.string() }),
+  'ReleaseCancelled@1': z.strictObject({ ...releaseRef, reason: z.string() }),
 } as const;
 
-type Key = keyof typeof EVENT_SCHEMAS;
+export type EventKey = keyof typeof EVENT_SCHEMAS;
+type Key = EventKey;
 type TypeOf<K extends string> = K extends `${infer T}@${string}` ? T : never;
 type VersionOf<K extends string> = K extends `${string}@${infer V extends number}` ? V : never;
 export type EventType = TypeOf<Key>;
@@ -30,6 +59,9 @@ export interface NewEvent<K extends Key> {
   actor?: EventActor;
   payload: PayloadOf<K>;
 }
+
+/** Any NewEvent, as a discriminated union on `key`. */
+export type AnyNewEvent = { [K in Key]: NewEvent<K> }[Key];
 
 export function createEvent<K extends Key>(
   e: NewEvent<K>,

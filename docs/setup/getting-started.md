@@ -134,6 +134,43 @@ Our app enforces separation of duties: the person who requests an approval canno
 
 When Claude installs the app, Atlassian may ask you to **approve its permissions** ("scopes") in the browser. The app asks only for: app storage, reading Jira issues/projects, and reading Jira user info.
 
+## Part 5: Let GitHub deploy the app for you (one time, about 5 minutes)
+
+**Why:** Atlassian's firewall answers command-line requests from your home network with a captcha (HTTP 405), so `forge deploy` fails on your Mac. GitHub's servers are not blocked (tested: all Atlassian endpoints return 200 from GitHub). The repo has a **"Deploy (development)"** workflow that runs the deploy there. It only needs your Forge login, stored as two encrypted GitHub secrets.
+
+1. **Create an Atlassian API token** (skip this if you already have one for the Forge CLI):
+   1. Open https://id.atlassian.com/manage-profile/security/api-tokens.
+   2. Click **Create API token**, name it `github-forge-deploy`, and click **Create**.
+   3. Click **Copy**. Keep the tab open, because the token is shown only once.
+2. **Store it in GitHub as secrets.** Pick one option.
+
+   **Option A (browser):**
+   1. Open https://github.com/wajeehamushtaq/IncidentBridge-AI/settings/secrets/actions.
+   2. Click **New repository secret**. Name: `FORGE_EMAIL`. Secret: the email you log in to Atlassian with. Click **Add secret**.
+   3. Click **New repository secret** again. Name: `FORGE_API_TOKEN`. Secret: paste the token. Click **Add secret**.
+
+   **Option B (terminal):** in the project folder, run each command below and paste the value when it asks. It is not echoed or saved anywhere else.
+   ```bash
+   gh secret set FORGE_EMAIL
+   gh secret set FORGE_API_TOKEN
+   ```
+3. **Check:** `gh secret list` should show both names. GitHub never shows the values.
+4. Tell Claude "secrets added". Claude starts the workflow (`gh workflow run deploy-dev.yml`). It tests, lints, deploys to **development** and installs on `one-atlas-uydc.atlassian.net`.
+
+**Safety notes:**
+- The token acts as you. Never paste it into chat, code or commits. GitHub secrets are encrypted and hidden in logs.
+- The workflow deploys only to the `development` environment, and only when it is started manually.
+- You can revoke the token at any time from the same Atlassian page.
+
+## Part 6: Open the app on your site
+
+1. Go to `https://one-atlas-uydc.atlassian.net`.
+2. **Admin page:** ⚙ **Settings → Apps → IncidentBridge AI** (in the left menu under "Apps").
+   1. Click **Load NexaWork template**, then **Activate configuration**.
+   2. Click **Seed demo incident history** (needed for Scenario 1).
+   3. Click **Run storage self-test** and send Claude the results.
+3. **Main app:** **Apps** menu (top bar) → **IncidentBridge AI**.
+
 ## What to send back to Claude
 
 | Item | Example |

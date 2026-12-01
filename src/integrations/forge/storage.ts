@@ -3,9 +3,11 @@
  * Transaction conditions only apply to Custom Entity Store records (verified in @forge/kvs 2.x types),
  * so every versioned aggregate is stored as an entity with a top-level `version` attribute.
  */
-import { Filter, FilterConditions, kvs, ForgeKvsAPIError } from '@forge/kvs';
-import type { AuditRecord } from '../../platform/audit/audit-record';
+import { Filter, FilterConditions, kvs, ForgeKvsAPIError, Sort } from '@forge/kvs';
+import { AUDIT_ENTITY, toAuditEntity } from '../../platform/audit/audit-record';
 import type {
+  EntityListOptions,
+  EntityQuery,
   EntityRecord,
   KeyValueStore,
   TransactionalStore,
@@ -15,7 +17,6 @@ import type {
 import { AppError } from '../../shared/result';
 
 export const MAX_TRANSACTION_OPS = 25;
-export const AUDIT_ENTITY = 'audit';
 
 const ttl = (o?: TtlOptions) =>
   o?.ttlSeconds ? { ttl: { value: o.ttlSeconds, unit: 'SECONDS' as const } } : {};
@@ -42,16 +43,6 @@ export class ForgeKeyValueStore implements KeyValueStore {
     await kvs.delete(key);
   }
 }
-
-/** Audit records are flattened into indexed attributes, with the full record kept in `payload`. */
-export const toAuditEntity = (a: AuditRecord) => ({
-  at: Date.parse(a.at),
-  correlationId: a.correlationId,
-  targetId: a.targetId,
-  action: a.action,
-  outcome: a.outcome,
-  payload: a,
-});
 
 export function classifyKvsError(err: unknown): AppError {
   if (err instanceof AppError) return err;
@@ -105,6 +96,28 @@ export class ForgeTransactionalStore implements TransactionalStore {
 
     try {
       await tx.execute();
+    } catch (err) {
+      throw classifyKvsError(err);
+    }
+  }
+}
+
+export class ForgeEntityQuery implements EntityQuery {
+  async list<P>(
+    entityName: string,
+    o: EntityListOptions,
+  ): Promise<{ items: EntityRecord<P>[]; cursor?: string }> {
+    let q = kvs
+      .entity<EntityRecord<P>>(entityName)
+      .query()
+      .index(o.index, o.partition ? { partition: o.partition } : undefined)
+      .sort(o.sort === 'ASC' ? Sort.ASC : Sort.DESC)
+      .limit(o.limit);
+    if (o.cursor) q = q.cursor(o.cursor);
+    try {
+      const page = await q.getMany();
+      const items = page.results.map((r) => r.value);
+      return page.nextCursor ? { items, cursor: page.nextCursor } : { items };
     } catch (err) {
       throw classifyKvsError(err);
     }

@@ -13,6 +13,7 @@ import { runStorageSelfTest } from '../integrations/forge/self-test';
 import { assertAuthorized } from '../platform/authorization/authorize';
 import { resolveActor } from '../platform/authorization/resolve-actor';
 import type { ActorContext } from '../platform/authorization/roles';
+import { createNexaWorkTemplate } from '../platform/configuration/templates/nexawork';
 import { AppError, fail, ok, toErrorDetail, type Result } from '../shared/result';
 
 type Handler<N extends ResolverName> = (
@@ -70,6 +71,39 @@ define('config.getDraft', (_i, actor, svc) => svc.config.getDraft(actor));
 define('config.saveDraft', (input, actor, svc) => svc.config.saveDraft(actor, input.draft));
 define('config.validate', (_i, actor, svc) => svc.config.validateDraft(actor));
 define('config.activate', (input, actor, svc) => svc.config.activate(actor, input.expectedVersion));
+
+define('config.loadTemplate', async (_input, actor) => {
+  assertAuthorized(actor, 'config.read');
+  // Returns an editable draft only. The admin still saves, validates and activates it explicitly.
+  return { draft: createNexaWorkTemplate({ adminAccountId: actor.accountId }) };
+});
+define('demo.seedHistory', (_i, actor, svc) => svc.demo.seedHistory(actor));
+
+// ---------- ReleaseGuard ----------
+define('release.formOptions', (_i, actor, svc) => svc.releases.formOptions(actor));
+define('release.list', (i, actor, svc) =>
+  svc.releases.list(actor, {
+    limit: i.limit,
+    ...(i.status ? { status: i.status } : {}),
+    ...(i.cursor ? { cursor: i.cursor } : {}),
+  }),
+);
+define('release.get', (i, actor, svc) => svc.releases.get(actor, i.releaseId));
+define('release.timeline', (i, actor, svc) => svc.releases.timeline(actor, i.releaseId));
+define('release.create', (i, actor, svc) => svc.releases.create(actor, i));
+define('release.addEvidence', (i, actor, svc) =>
+  svc.releases.addEvidence(actor, i.releaseId, i.expectedVersion, i.evidence),
+);
+define('release.submitForAssessment', (i, actor, svc) =>
+  svc.releases.submitForAssessment(actor, i.releaseId, i.expectedVersion),
+);
+define('release.approve', (i, actor, svc) => svc.releases.approve(actor, i.releaseId, i.expectedVersion));
+define('release.reject', (i, actor, svc) =>
+  svc.releases.reject(actor, i.releaseId, i.expectedVersion, i.reason),
+);
+define('release.cancel', (i, actor, svc) =>
+  svc.releases.cancel(actor, i.releaseId, i.expectedVersion, i.reason),
+);
 
 define('ops.selfTest', async (_i, actor) => {
   assertAuthorized(actor, 'ops.selfTest');

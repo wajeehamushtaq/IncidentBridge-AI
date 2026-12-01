@@ -144,6 +144,14 @@ describe('configuration validation (docs/specifications/administration.md FR-H2)
     );
   });
 
+  it('rejects freeze windows that end before they start', () => {
+    const c = base();
+    c.riskConfig.freezeWindows = [
+      { name: 'Black Friday', start: '2026-11-27T00:00:00.000Z', end: '2026-11-26T00:00:00.000Z' },
+    ];
+    expect(paths(c)).toContain('riskConfig.freezeWindows[0]');
+  });
+
   it('rejects duplicate tags', () => {
     const c = base();
     c.tags = ['db-connection', 'db-connection'];

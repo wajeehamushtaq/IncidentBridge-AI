@@ -22,13 +22,13 @@
 ## Phase 2 — ReleaseGuard (Dec 1–4, ~4d)
 | ID | Item | Pri | Est |
 |---|---|---|---|
-| A-1 | Release aggregate + transitions. **TDD** | P0 | 0.5 |
-| A-2 | Risk engine v1 (factors, unknown penalty, bands). **TDD** | P0 | 1 |
-| A-3 | Gate/policy evaluation, override rules. **TDD** | P0 | 0.5 |
-| A-4 | Approval with SoD and invalidation on evidence change | P0 | 0.5 |
-| A-5 | Release resolvers + contracts | P0 | 0.5 |
-| A-6 | Release workspace UI (list, detail, factors, gates, approve) with all UI states | P0 | 1 |
-| A-7 | Jira issue-key validation (asUser) | P1 | 0.25 |
+| A-1 ☑ | Release aggregate + transitions. **TDD** | P0 | 0.5 |
+| A-2 ☑ | Risk engine v1 (factors, unknown penalty, bands). **TDD** | P0 | 1 |
+| A-3 ☑ | Gate/policy evaluation, override rules. **TDD** | P0 | 0.5 |
+| A-4 ☑ | Approval with SoD and invalidation on evidence change | P0 | 0.5 |
+| A-5 ☑ | Release resolvers + contracts | P0 | 0.5 |
+| A-6 ☑ | Release workspace UI (list, detail, factors, gates, approve) with all UI states | P0 | 1 |
+| A-7 ☑ | Jira issue-key validation (asUser) | P1 | 0.25 |
 
 ## Phase 3 — Incident Intelligence (Dec 5–8, ~4d)
 | ID | Item | Pri | Est |

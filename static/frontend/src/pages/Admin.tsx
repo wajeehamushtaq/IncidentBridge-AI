@@ -110,6 +110,26 @@ export function Admin() {
     reload();
   };
 
+  const loadTemplate = async () => {
+    setActionError(null);
+    const r = await call<{ draft: unknown }>('config.loadTemplate', { template: 'nexawork' });
+    if (!r.ok) {
+      setActionError(r.error);
+      return;
+    }
+    setText(JSON.stringify(r.data.draft, null, 2));
+    setNotice('NexaWork demo template loaded into the editor. Review it, then save and activate.');
+  };
+
+  const seedHistory = async () => {
+    setActionError(null);
+    setBusy('selftest');
+    const r = await call<{ seeded: string[] }>('demo.seedHistory');
+    setBusy(null);
+    if (r.ok) setNotice(`Synthetic demo history seeded: ${r.data.seeded.join(', ')}.`);
+    else setActionError(r.error);
+  };
+
   const selfTest = async () => {
     setBusy('selftest');
     setActionError(null);
@@ -182,6 +202,25 @@ export function Admin() {
           Discard changes
         </Button>
       </div>
+
+      <section aria-labelledby="demo-h" style={{ display: 'grid', gap: 8 }}>
+        <Heading size="small" as="h2" id="demo-h">
+          Demo environment (NexaWork, synthetic data)
+        </Heading>
+        <p>
+          The template loads a fictional organization (5 services, 8 teams) into the editor. Demo history adds
+          one synthetic past incident and an open prevention action, which ReleaseGuard uses for recurrence
+          warnings. Seeding only works while <code>organization.demoMode</code> is true.
+        </p>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <Button onClick={loadTemplate} isDisabled={busy !== null}>
+            Load NexaWork template
+          </Button>
+          <Button onClick={seedHistory} isDisabled={busy !== null}>
+            Seed demo incident history
+          </Button>
+        </div>
+      </section>
 
       <section aria-labelledby="diag">
         <Heading size="small" as="h2" id="diag">

@@ -4,7 +4,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Loading } from './components/States';
 import { Admin } from './pages/Admin';
-import { Home } from './pages/Home';
+import { GlobalApp } from './pages/GlobalApp';
 
 function App() {
   const [moduleKey, setModuleKey] = useState<string | null>(null);
@@ -19,7 +19,7 @@ function App() {
   }, []);
 
   if (moduleKey === null) return <Loading label="Starting IncidentBridge…" />;
-  return moduleKey === 'incidentbridge-admin' ? <Admin /> : <Home />;
+  return moduleKey === 'incidentbridge-admin' ? <Admin /> : <GlobalApp />;
 }
 
 const root = document.getElementById('root');

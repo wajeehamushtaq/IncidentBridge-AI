@@ -21,12 +21,7 @@ export function Home() {
   }, []);
 
   return (
-    <main style={{ padding: 24, maxWidth: 960 }}>
-      <Heading size="large" as="h1">
-        IncidentBridge AI
-      </Heading>
-      <p>Prevent. Detect. Coordinate. Resolve. Learn.</p>
-
+    <div>
       {me.status === 'loading' && <Loading label="Loading your workspace…" />}
       {me.status === 'error' && <ErrorState error={me.error} onRetry={reload} />}
       {me.status === 'ready' && (
@@ -89,12 +84,12 @@ export function Home() {
 
           <SectionMessage appearance="discovery" title="Build status">
             <p>
-              Phase 1 (foundation) is deployed. The release, incident, recovery and learning workspaces arrive
-              in later phases.
+              Implemented: configuration, authorization, and ReleaseGuard (release risk assessment, policy
+              gates, approvals). Planned: incident, response, recovery and learning workspaces.
             </p>
           </SectionMessage>
         </section>
       )}
-    </main>
+    </div>
   );
 }

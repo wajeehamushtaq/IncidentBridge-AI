@@ -4,10 +4,13 @@
  * - commit is all-or-nothing with version checks (kvs.transact with conditions);
  * - a transaction holds at most 25 operations.
  */
-import type { AuditRecord } from '../../platform/audit/audit-record';
+import { AUDIT_ENTITY, toAuditEntity, type AuditRecord } from '../../platform/audit/audit-record';
+import { ENTITY_INDEXES } from '../entity-indexes';
 import type { EventEnvelope } from '../../platform/events/envelope';
 import type {
   Clock,
+  EntityListOptions,
+  EntityQuery,
   EntityRecord,
   EventPublisher,
   IdGenerator,
@@ -17,6 +20,12 @@ import type {
   UnitOfWork,
 } from '../../shared/ports';
 import { AppError } from '../../shared/result';
+import type { LinkedJiraIssue } from '../../modules/release/domain/types';
+import type {
+  HistoricalIncident,
+  HistoryContext,
+  PreventionActionSummary,
+} from '../../modules/risk/domain/risk-engine';
 
 export const MAX_TRANSACTION_OPS = 25;
 
@@ -79,7 +88,7 @@ export class InMemoryKeyValueStore implements KeyValueStore {
   }
 }
 
-export class InMemoryTransactionalStore implements TransactionalStore {
+export class InMemoryTransactionalStore implements TransactionalStore, EntityQuery {
   readonly entities = new Map<string, EntityRecord>();
   readonly audit: AuditRecord[] = [];
   readonly outbox = new Map<string, EventEnvelope>();
@@ -125,7 +134,37 @@ export class InMemoryTransactionalStore implements TransactionalStore {
     for (const w of writes)
       this.entities.set(InMemoryTransactionalStore.k(w.entityName, w.key), clone(w.record));
     this.audit.push(...clone(audit));
+    for (const a of audit) {
+      this.entities.set(
+        InMemoryTransactionalStore.k(AUDIT_ENTITY, a.id),
+        clone(toAuditEntity(a)) as unknown as EntityRecord,
+      );
+    }
     for (const e of outbox) this.outbox.set(e.eventId, clone(e));
+  }
+
+  /** Mirrors Custom Entity Store index queries: partition equality, range sort, numeric cursor. */
+  async list<P>(
+    entityName: string,
+    o: EntityListOptions,
+  ): Promise<{ items: EntityRecord<P>[]; cursor?: string }> {
+    const def = ENTITY_INDEXES[entityName]?.[o.index];
+    if (!def) throw new AppError('INTERNAL', `Unknown index ${entityName}.${o.index}`);
+    const prefix = `${entityName}/`;
+    const rows = [...this.entities.entries()]
+      .filter(([k]) => k.startsWith(prefix))
+      .map(([, v]) => v)
+      .filter((r) => def.partition.every((p, i) => r[p] === o.partition?.[i]))
+      .sort((a, b) => {
+        const d = Number(a[def.range]) - Number(b[def.range]);
+        return o.sort === 'DESC' ? -d : d;
+      });
+    const start = o.cursor ? Number(o.cursor) : 0;
+    const page = rows.slice(start, start + o.limit);
+    const next = start + o.limit < rows.length ? String(start + o.limit) : undefined;
+    return next
+      ? { items: clone(page) as EntityRecord<P>[], cursor: next }
+      : { items: clone(page) as EntityRecord<P>[] };
   }
 }
 
@@ -138,5 +177,37 @@ export class RecordingPublisher implements EventPublisher {
       throw new Error('queue unavailable');
     }
     this.published.push(...events);
+  }
+}
+
+export class InMemoryHistory {
+  data = new Map<string, { incidents: HistoricalIncident[]; preventionActions: PreventionActionSummary[] }>();
+  unavailable = false;
+  async forServices(serviceIds: string[]): Promise<HistoryContext> {
+    if (this.unavailable) return { status: 'UNAVAILABLE' };
+    const incidents = new Map<string, HistoricalIncident>();
+    const actions = new Map<string, PreventionActionSummary>();
+    for (const s of serviceIds) {
+      for (const i of this.data.get(s)?.incidents ?? []) incidents.set(i.id, i);
+      for (const p of this.data.get(s)?.preventionActions ?? []) actions.set(p.id, p);
+    }
+    return {
+      status: 'AVAILABLE',
+      incidents: [...incidents.values()],
+      preventionActions: [...actions.values()],
+    };
+  }
+}
+
+export class InMemoryJiraLookup {
+  issues = new Map<string, LinkedJiraIssue>();
+  async lookup(keys: string[]) {
+    return {
+      found: keys.flatMap((k) => {
+        const issue = this.issues.get(k);
+        return issue ? [issue] : [];
+      }),
+      missing: keys.filter((k) => !this.issues.has(k)),
+    };
   }
 }

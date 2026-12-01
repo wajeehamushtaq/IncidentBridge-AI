@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-11-27. **Current phase:** 1 (Foundation). The code is done locally. **Deploying to the site is blocked** until the user registers the app (see Blockers).
+**Last updated:** 2026-12-01. **Current phase:** 2 (ReleaseGuard). The code is complete and tested locally. **Site deployment goes through GitHub Actions** and waits on two repository secrets (see Blockers).
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -8,8 +8,8 @@
 | Phase | Target dates | Status |
 |---|---|---|
 | 0 Specifications | Nov 26–27 | ☑ Done (commit `docs: Phase 0 …`) |
-| 1 Foundation | Nov 28–30 | ◐ Code complete. Site deploy waits on `forge register` |
-| 2 ReleaseGuard | Dec 1–4 | ☐ |
+| 1 Foundation | Nov 28–30 | ◐ Code complete and registered. The on-site check waits on the CI deploy (secrets) |
+| 2 ReleaseGuard | Dec 1–4 | ◐ Code complete locally (174 tests). Site demo pending deploy |
 | 3 Incident Intelligence | Dec 5–8 | ☐ |
 | 4 Orchestration + Mitigation | Dec 9–12 | ☐ |
 | 5 Recovery, Audit, Learning | Dec 13–15 | ☐ |
@@ -33,17 +33,22 @@ Legend:
 | Forge adapters (KVS, CES transactions, Queue, Jira permission check) | Implemented (local). Needs the site self-test |
 | Custom UI: home page (identity, Rovo status), admin page (JSON config editor, self-test) | Implemented (local), builds |
 | CI (typecheck, lint, format, tests + coverage, frontend build, gitleaks) | Implemented. Runs on push |
-| Modules A–H, Rovo agent | Planned |
+| ReleaseGuard: release registration, Jira issue linking (as user), evidence, deterministic risk engine (7 factors, unknown penalty, bands), policy gates, approvals with SoD and distinct approvers, reject/cancel, audit timeline | Implemented (local) |
+| Release workspace UI (list + filter, create form, detail with factors/gates/missing evidence/warnings/approvals/evidence/timeline) | Implemented (local), builds |
+| NexaWork configuration template + demo incident-history seed (synthetic, demoMode only) | Implemented (local) |
+| Manual GitHub Actions deploy to development (`deploy-dev.yml`) | Implemented. Probe run 46587820885: all Atlassian endpoints returned 200 from GitHub |
+| Modules B–H, Rovo agent | Planned |
 | Monitoring/CI/QA sources | Planned as **Simulated** (signed simulator, Phase 3) |
 | Outbox redelivery (scheduled reconciler) | Planned (Phase 4, backlog C-3) |
 | Confluence publishing | Deferred (stretch) |
 
 ## Blockers
 1. ~~App registration~~. Done 2026-11-27 (app id `ebb52597-…`). Environments: development, staging, production.
+3. **Repository secrets for CI deploy (user action).** `FORGE_EMAIL` and `FORGE_API_TOKEN`. Steps: `docs/setup/getting-started.md` Part 5. This blocks the first deploy and install, the on-site self-test, and the Scenario 1 demo on the site.
 2. **Network blocked by Atlassian's firewall (AWS WAF "Human Verification").** Since 2026-11-27, requests from this machine's IP get an HTTP 405 captcha page from developer.atlassian.com, from the Forge runtime CDN (`forge-node-runtime.prod-east.frontend.public.atl-paas.net`) and from the demo site itself. `api.atlassian.com` still works.
    - Effect: `forge lint` crashes (it downloads API specifications from developer.atlassian.com), and `forge deploy` fails while fetching the runtime component.
-   - Workarounds: deploy with `--no-verify` (skips the local lint only), or use another network (mobile hotspot or VPN), or wait for the block to lift.
-   - This blocks the deploy, the install and the on-site self-test.
+   - The user's browser on the same network passes (2026-12-01: `/status` returns RUNNING), so the WAF blocks non-browser clients from this IP.
+   - **Resolution:** deploy from GitHub Actions, whose runners are not blocked (blocker 3).
 
 ## Decisions log
 - 2026-11-27: Target "Apps for Software Teams" plus the "Best Agents – Rovo" bonus. Both are confirmed eligible under the official rules.
@@ -55,7 +60,14 @@ Legend:
 - 2026-11-27 (ADR-0004 detail): KVS transaction conditions only apply to Custom Entity Store records, so all versioned aggregates are entities with a top-level `version` attribute.
 - 2026-11-27: Zod schemas moved from `contracts/` to `src/contracts/` and `src/platform/events/registry.ts`, so the Forge bundler includes them. `contracts/` keeps the human-readable docs.
 
+- 2026-12-01: Deploys run from GitHub Actions (manual, development only) because of the local WAF block.
+- 2026-12-01: Risk acceptance can only be recorded by ENG_MANAGER, never by the release creator (spec G2). Evidence submitter rules are listed in release-guard.md.
+- 2026-12-01: Each approval satisfies one required role, so N roles need N distinct approvers.
+
 ## Known limitations
+- Phase 2 has no Playwright UI e2e tests yet. The release flow is covered by integration tests against in-memory adapters. UI e2e with a mocked bridge is planned for Phase 7.
+- Recurrence history in Phase 2 comes only from the demo seed. Real postmortems feed it in Phase 5.
+- Deployment events (DEPLOYING/MONITORING) arrive with the simulator in Phase 3.
 - No backend invocation of Rovo. The agent will be advisory and read-only.
 - The audit trail is tamper-evident at the application level only (hash chain planned for Phase 5).
 - CES list queries are eventually consistent.

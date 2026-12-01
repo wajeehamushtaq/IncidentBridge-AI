@@ -28,6 +28,7 @@ export function createDefaultConfiguration(input: {
       },
       unknownPenalty: 0.7,
       bands: { medium: 30, high: 60, critical: 80 },
+      freezeWindows: [],
       gates: [
         {
           id: 'g1-load-test-for-db-migration',

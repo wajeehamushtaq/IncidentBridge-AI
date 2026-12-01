@@ -79,6 +79,29 @@ app:
           - name: by-at
             range:
               - at
+      - name: release
+        attributes:
+          version:
+            type: integer
+          updatedAt:
+            type: integer
+          payload:
+            type: any
+          status:
+            type: string
+          band:
+            type: string
+          primaryServiceId:
+            type: string
+        indexes:
+          - name: by-updated
+            range:
+              - updatedAt
+          - name: by-status-updated
+            partition:
+              - status
+            range:
+              - updatedAt
       - name: selftest
         attributes:
           version:

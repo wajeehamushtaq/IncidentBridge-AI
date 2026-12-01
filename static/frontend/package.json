@@ -17,6 +17,7 @@
     "@atlaskit/section-message": "^10.3.0",
     "@atlaskit/spinner": "^20.4.4",
     "@atlaskit/textarea": "^11.0.0",
+    "@atlaskit/textfield": "^11.0.1",
     "@atlaskit/tokens": "^20.15.0",
     "@forge/bridge": "^7.4.0",
     "react": "^18.3.1",
