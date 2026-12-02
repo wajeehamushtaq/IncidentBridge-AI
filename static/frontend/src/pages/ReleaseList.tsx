@@ -78,13 +78,23 @@ export function ReleaseList({ onOpen, onCreate }: { onOpen: (id: string) => void
       )}
 
       {list.status === 'loading' && <Loading label="Loading releases…" />}
+      {options.status === 'ready' && options.data.configured && !options.data.canCreate && (
+        <SectionMessage appearance="information" title="Read-only access to releases">
+          <p>
+            Creating and assessing releases requires the DEVELOPER or RELEASE_MANAGER role. Ask an
+            IncidentBridge administrator to add one of these roles to your account.
+          </p>
+        </SectionMessage>
+      )}
       {list.status === 'error' && <ErrorState error={list.error} onRetry={reload} />}
       {list.status === 'ready' && list.data.items.length === 0 && (
         <SectionMessage appearance="information" title="No releases yet">
           <p>
-            {canCreate
-              ? 'Register a release candidate to assess its risk before deployment.'
-              : 'No releases match this filter.'}
+            {status
+              ? 'No releases match this filter.'
+              : canCreate
+                ? 'Register a release candidate to assess its risk before deployment.'
+                : 'No release candidates have been registered yet.'}
           </p>
         </SectionMessage>
       )}
