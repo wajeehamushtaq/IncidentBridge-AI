@@ -68,7 +68,13 @@ define('me.get', async (_input, actor, svc): Promise<MeView> => {
 });
 
 define('config.getDraft', (_i, actor, svc) => svc.config.getDraft(actor));
-define('config.saveDraft', (input, actor, svc) => svc.config.saveDraft(actor, input.draft));
+define('config.saveDraft', (input, actor, svc) =>
+  svc.config.saveDraft(actor, input.draft, input.baseVersion),
+);
+define('config.discardDraft', async (_i, actor, svc) => {
+  await svc.config.discardDraft(actor);
+  return { discarded: true };
+});
 define('config.validate', (_i, actor, svc) => svc.config.validateDraft(actor));
 define('config.activate', (input, actor, svc) => svc.config.activate(actor, input.expectedVersion));
 

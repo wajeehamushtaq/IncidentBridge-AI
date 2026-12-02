@@ -20,6 +20,9 @@ import { validateConfiguration, type ValidationResult } from './validate';
 
 export const CONFIG_ENTITY = 'configuration';
 
+const isStale = (stored: { baseVersion?: number }, activeVersion: number) =>
+  activeVersion > 0 && (stored.baseVersion === undefined || stored.baseVersion !== activeVersion);
+
 /**
  * Forward-compatible read of a stored configuration. A configuration activated by an older app version lacks fields
  * added later (e.g. severityRules in Phase 3). Parsing through the current schema applies their defaults.
@@ -53,6 +56,8 @@ interface StoredDraft {
   draft: unknown;
   savedBy: string;
   savedAt: string;
+  /** Active version the draft was edited from. Missing on drafts saved before this field existed (treated as stale). */
+  baseVersion?: number;
 }
 
 export interface DraftView {
@@ -60,6 +65,8 @@ export interface DraftView {
   activeVersion: number;
   savedBy?: string;
   savedAt?: string;
+  /** True when the saved draft was edited from an older active version (activating it would drop newer changes). */
+  stale: boolean;
   validation: ValidationResult;
 }
 
@@ -88,9 +95,11 @@ export class ConfigurationService {
       stored?.draft ??
       active?.config ??
       createDefaultConfiguration({ adminAccountId: actor.accountId, organizationName: 'My organization' });
+    const activeVersion = active?.version ?? 0;
     const view: DraftView = {
       draft,
-      activeVersion: active?.version ?? 0,
+      activeVersion,
+      stale: !!stored && isStale(stored, activeVersion),
       validation: validateConfiguration(draft),
     };
     if (stored) {
@@ -100,17 +109,36 @@ export class ConfigurationService {
     return view;
   }
 
-  async saveDraft(actor: ActorContext, draft: unknown): Promise<ValidationResult> {
+  /**
+   * Saves the draft. `baseVersion` is the active version the editor loaded (defaults to the current active version).
+   * Saving a draft edited from an outdated version is refused, so edits cannot silently drop newer changes.
+   */
+  async saveDraft(actor: ActorContext, draft: unknown, baseVersion?: number): Promise<ValidationResult> {
     await this.authorizeOrAudit(actor, 'config.saveDraft');
     if (JSON.stringify(draft ?? null).length > MAX_DRAFT_BYTES) {
       throw new AppError('VALIDATION_ERROR', `Configuration draft exceeds ${MAX_DRAFT_BYTES} bytes.`);
+    }
+    const activeVersion = (await this.getActive())?.version ?? 0;
+    const base = baseVersion ?? activeVersion;
+    if (base !== activeVersion) {
+      throw new AppError(
+        'CONFLICT',
+        `The configuration changed (v${base} → v${activeVersion}) while you were editing. Discard the draft and reload.`,
+      );
     }
     await this.deps.kv.set<StoredDraft>(DRAFT_KEY, {
       draft,
       savedBy: actor.accountId,
       savedAt: this.deps.clock.now().toISOString(),
+      baseVersion: base,
     });
     return validateConfiguration(draft);
+  }
+
+  /** Throws away the saved draft; the editor then shows the active configuration. */
+  async discardDraft(actor: ActorContext): Promise<void> {
+    await this.authorizeOrAudit(actor, 'config.saveDraft');
+    await this.deps.kv.delete(DRAFT_KEY);
   }
 
   async validateDraft(actor: ActorContext): Promise<ValidationResult> {
@@ -124,7 +152,17 @@ export class ConfigurationService {
     await this.authorizeOrAudit(actor, 'config.activate');
     const stored = await this.deps.kv.get<StoredDraft>(DRAFT_KEY);
     if (!stored) throw new AppError('PRECONDITION_FAILED', 'Save a configuration draft before activating.');
-    return this.activateValidated(actor, stored.draft, expectedVersion, 'config.activate');
+    const activeVersion = (await this.getActive())?.version ?? 0;
+    if (isStale(stored, activeVersion)) {
+      // Lost-update protection (found on site 2026-12-02: a stale draft dropped a learned policy gate).
+      throw new AppError(
+        'CONFLICT',
+        `This draft was edited from an older configuration (active is now v${activeVersion}). Discard the draft and reload before editing.`,
+      );
+    }
+    const result = await this.activateValidated(actor, stored.draft, expectedVersion, 'config.activate');
+    await this.deps.kv.delete(DRAFT_KEY);
+    return result;
   }
 
   /**
@@ -137,7 +175,10 @@ export class ConfigurationService {
     expectedVersion: number,
     action: string,
   ): Promise<{ version: number }> {
-    return this.activateValidated(actor, config, expectedVersion, action);
+    const result = await this.activateValidated(actor, config, expectedVersion, action);
+    // Any saved draft predates this change; drop it so the editor reloads the new active configuration.
+    await this.deps.kv.delete(DRAFT_KEY);
+    return result;
   }
 
   private async activateValidated(

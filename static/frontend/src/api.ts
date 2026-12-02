@@ -41,6 +41,7 @@ export interface DraftView {
   activeVersion: number;
   savedBy?: string;
   savedAt?: string;
+  stale: boolean;
   validation: ValidationResult;
 }
 export interface SelfTestCheck {

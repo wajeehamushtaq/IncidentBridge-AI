@@ -354,15 +354,32 @@ export class LearningService {
 
   // ---------------- policy proposals (admin) ----------------
 
-  async listProposals(actor: ActorContext) {
+  /** Open proposals, plus activated ones whose gate is no longer in the active configuration (can be re-applied). */
+  async listProposals(actor: ActorContext): Promise<(PolicyProposal & { gateMissing: boolean })[]> {
     assertAuthorized(actor, 'policyProposal.list');
-    const page = await this.deps.query.list<PolicyProposal>(PROPOSAL_ENTITY, {
-      index: 'by-status-updated',
-      partition: ['PROPOSED'],
-      limit: 50,
-      sort: 'DESC',
-    });
-    return page.items.map((i) => i.payload);
+    const [open, activated, active] = await Promise.all([
+      this.deps.query.list<PolicyProposal>(PROPOSAL_ENTITY, {
+        index: 'by-status-updated',
+        partition: ['PROPOSED'],
+        limit: 50,
+        sort: 'DESC',
+      }),
+      this.deps.query.list<PolicyProposal>(PROPOSAL_ENTITY, {
+        index: 'by-status-updated',
+        partition: ['ACTIVATED'],
+        limit: 50,
+        sort: 'DESC',
+      }),
+      this.deps.config.getActive(),
+    ]);
+    const gates = new Set(active?.config.riskConfig.gates.map((g) => g.id) ?? []);
+    return [
+      ...open.items.map((i) => ({ ...i.payload, gateMissing: false })),
+      ...activated.items
+        .map((i) => i.payload)
+        .filter((p) => !gates.has(p.gate.id))
+        .map((p) => ({ ...p, gateMissing: true })),
+    ];
   }
 
   async activateProposal(actor: ActorContext, proposalId: string, expectedConfigVersion: number) {
@@ -420,10 +437,15 @@ export class LearningService {
         if (!rec) throw new AppError('NOT_FOUND', 'Policy proposal not found.');
         // AI/system-created proposals: the activator must be a human admin (and Jira admin), never the creator.
         assertAuthorized(actor, action, { createdBy: rec.payload.createdBy });
-        if (rec.payload.status !== 'PROPOSED')
-          throw new AppError('INVALID_TRANSITION', `The proposal is already ${rec.payload.status}.`);
         const active = await this.deps.config.getActive();
         if (!active) throw new AppError('PRECONDITION_FAILED', 'IncidentBridge is not configured.');
+        // An activated proposal may be re-applied if its gate is no longer in the active configuration.
+        const gateMissing = !active.config.riskConfig.gates.some((g) => g.id === rec.payload.gate.id);
+        const reapply =
+          action === 'policyProposal.activate' && rec.payload.status === 'ACTIVATED' && gateMissing;
+        if (rec.payload.status !== 'PROPOSED' && !reapply) {
+          throw new AppError('INVALID_TRANSITION', `The proposal is already ${rec.payload.status}.`);
+        }
         const next = { ...(await apply(rec.payload, active)), version: rec.version + 1 };
         return {
           result: next,

@@ -24,6 +24,7 @@ interface Proposal {
   rationale: string;
   status: string;
   createdAt: string;
+  gateMissing?: boolean;
 }
 
 const tab = (active: boolean): CSSProperties => ({
@@ -82,7 +83,11 @@ function Proposals() {
         list.data.map((p) => (
           <article key={p.id} style={{ ...card, display: 'grid', gap: 6 }}>
             <div style={row}>
-              <Lozenge appearance="new">proposed gate</Lozenge>
+              {p.gateMissing ? (
+                <Lozenge appearance="removed">activated, but gate missing from configuration</Lozenge>
+              ) : (
+                <Lozenge appearance="new">proposed gate</Lozenge>
+              )}
               <strong>{p.gate.name}</strong>
             </div>
             <div>{p.gate.explanation}</div>
@@ -103,7 +108,7 @@ function Proposals() {
                   })
                 }
               >
-                Activate gate
+                {p.gateMissing ? 'Re-apply gate' : 'Activate gate'}
               </Button>
               <Textfield
                 aria-label="Rejection reason"

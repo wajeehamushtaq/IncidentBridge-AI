@@ -12,7 +12,7 @@
 | 2 ReleaseGuard | Dec 1–4 | ◐ Deployed. Release flow verified by 181 automated tests; end-to-end Scenario 1 on the site still to be walked through with multiple test users |
 | 3 Incident Intelligence | Dec 5–8 | ☑ Verified on site 2026-12-01: signed ingestion live; Scenarios 2, 3, 4 and 6 run through the real web trigger; bad signature returns 401 and replay returns 401. Two site-only bugs found and fixed (legacy config defaults, empty-string attribute) |
 | 4 Orchestration + Mitigation | Dec 9–12 | ☑ Verified on site 2026-12-01: triage of a simulated P1 created 5 real Jira issues (NEX-1..5) as the app, with dependency link and cross-team blocker; audit shows tasks.update per issue. Mitigation approval flow needs multiple test users (pending walkthrough) |
-| 5 Recovery, Audit, Learning | Dec 13–15 | ◐ Code complete (333 tests incl. closed loop); deployed; on-site walkthrough pending (needs test users) |
+| 5 Recovery, Audit, Learning | Dec 13–15 | ◐ Deployed. On the site: recovery to restoration, postmortem published, prevention Jira task created, proposal activated, next release BLOCKED by recurrence with the real incident linked. Lost-update bug found and fixed (337 tests) |
 | 6 Rovo | Dec 16–17 | ☐ |
 | 7 Hardening | Dec 18–19 | ☐ |
 | 8 Submission | Dec 20–21 | ☐ |
@@ -84,6 +84,11 @@ Legend:
 - 2026-12-01: Stored configurations are upgraded on read (new fields get defaults; a missing `severityRules` gets the standard rules).
 
 - 2026-12-01: Jira issues are created as the app (not the triggering user). Notifications use Jira's native assignment notifications (the notify API is deferred).
+
+- 2026-12-02: **Site-found bug fixed (lost update).** Activating a stale configuration draft silently dropped a learned policy gate that had been activated in the meantime. Fixes:
+  - drafts record their base version, and saving or activating a stale draft is refused (CONFLICT);
+  - derived activations and successful activations discard the saved draft;
+  - an activated proposal whose gate is missing can be re-applied.
 
 ## Known limitations
 - The UI shows raw Atlassian account IDs (e.g. Commander). Display-name resolution is planned for Phase 7 polish.

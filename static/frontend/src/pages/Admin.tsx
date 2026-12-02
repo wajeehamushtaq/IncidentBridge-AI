@@ -86,7 +86,7 @@ export function ConfigurationAdmin() {
       return false;
     }
     setBusy('save');
-    const r = await call<ValidationResult>('config.saveDraft', { draft });
+    const r = await call<ValidationResult>('config.saveDraft', { draft, baseVersion: activeVersion });
     setBusy(null);
     if (!r.ok) {
       setActionError(r.error);
@@ -166,6 +166,15 @@ export function ConfigurationAdmin() {
           <p>{notice}</p>
         </SectionMessage>
       )}
+      {draftState.data.stale && (
+        <SectionMessage appearance="warning" title="This draft is out of date">
+          <p>
+            The active configuration changed after this draft was saved (for example, a policy proposal was
+            activated). Activating it would undo those changes. Click Discard draft to start from the active
+            configuration.
+          </p>
+        </SectionMessage>
+      )}
       {actionError && <ErrorState error={actionError} />}
       {validation && <Issues result={validation} />}
 
@@ -195,8 +204,16 @@ export function ConfigurationAdmin() {
         <Button appearance="primary" onClick={activate} isDisabled={busy !== null}>
           {busy === 'activate' ? 'Activating…' : 'Activate configuration'}
         </Button>
-        <Button appearance="subtle" onClick={reload} isDisabled={busy !== null}>
-          Discard changes
+        <Button
+          appearance="subtle"
+          onClick={async () => {
+            await call('config.discardDraft');
+            setNotice('Draft discarded. Showing the active configuration.');
+            reload();
+          }}
+          isDisabled={busy !== null}
+        >
+          Discard draft
         </Button>
       </div>
 

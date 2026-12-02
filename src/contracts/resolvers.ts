@@ -13,7 +13,8 @@ export const emptyInput = z.strictObject({});
 export const RESOLVER_INPUTS = {
   'me.get': emptyInput,
   'config.getDraft': emptyInput,
-  'config.saveDraft': z.strictObject({ draft: z.unknown() }),
+  'config.saveDraft': z.strictObject({ draft: z.unknown(), baseVersion: z.int().min(0).optional() }),
+  'config.discardDraft': emptyInput,
   'config.validate': emptyInput,
   'config.activate': z.strictObject({ expectedVersion: z.int().min(0) }),
   'ops.selfTest': emptyInput,

@@ -139,6 +139,12 @@ describe('concurrency and atomicity (ADR-0004)', () => {
   it('rejects a stale expectedVersion', async () => {
     const actor = await activateFresh();
     await svc.activate(actor, 0);
+    // A new draft based on v1, activated with an outdated expectedVersion (0), must conflict.
+    await svc.saveDraft(
+      actor,
+      createDefaultConfiguration({ adminAccountId: JIRA_ADMIN, organizationName: 'N' }),
+      1,
+    );
     await expect(svc.activate(actor, 0)).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
@@ -171,6 +177,11 @@ describe('concurrency and atomicity (ADR-0004)', () => {
   it('keeps immutable history of every activated version', async () => {
     const actor = await activateFresh();
     await svc.activate(actor, 0);
+    await svc.saveDraft(
+      actor,
+      createDefaultConfiguration({ adminAccountId: JIRA_ADMIN, organizationName: 'N2' }),
+      1,
+    );
     await svc.activate(actor, 1);
     expect((await store.getEntity('configuration', 'v1'))?.version).toBe(1);
     expect((await store.getEntity('configuration', 'v2'))?.version).toBe(2);
@@ -217,5 +228,51 @@ describe('forward compatibility of stored configuration', () => {
     );
     expect(active?.config.defaultSeverity).toBe('P3');
     expect(active?.config.riskConfig.freezeWindows).toEqual([]);
+  });
+});
+
+describe('lost-update protection for drafts (site bug 2026-12-02)', () => {
+  const setup = async () => {
+    const actor = await actorFor(JIRA_ADMIN);
+    const cfg = createDefaultConfiguration({ adminAccountId: JIRA_ADMIN, organizationName: 'N' });
+    await svc.saveDraft(actor, cfg);
+    await svc.activate(actor, 0);
+    return { actor, cfg };
+  };
+
+  it('a draft edited from an older version cannot be activated after a derived activation', async () => {
+    const { actor, cfg } = await setup();
+    // Admin opens the editor at v1 and saves an edit (draft based on v1)...
+    await svc.saveDraft(actor, { ...cfg, tags: [...cfg.tags, 'ui'] }, 1);
+    // ...meanwhile a policy proposal is activated (v2), which discards the saved draft.
+    const derived = {
+      ...cfg,
+      riskConfig: {
+        ...cfg.riskConfig,
+        gates: [...cfg.riskConfig.gates, { ...cfg.riskConfig.gates[0]!, id: 'learned-x' }],
+      },
+    };
+    await svc.activateDerived(actor, derived, 1, 'policyProposal.activate');
+    const view = await svc.getDraft(actor);
+    expect(view).toMatchObject({ activeVersion: 2, stale: false });
+    expect((view.draft as typeof cfg).riskConfig.gates.some((g) => g.id === 'learned-x')).toBe(true);
+    // Saving an edit still based on v1 is refused.
+    await expect(svc.saveDraft(actor, cfg, 1)).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('a stored draft whose base is older than the active version is flagged stale and refused on activate', async () => {
+    const { actor, cfg } = await setup();
+    await svc.saveDraft(actor, cfg, 1);
+    // Simulate a draft saved before baseVersion existed and a newer active version.
+    await kv.set('config:draft', { draft: cfg, savedBy: JIRA_ADMIN, savedAt: 'x' });
+    expect((await svc.getDraft(actor)).stale).toBe(true);
+    await expect(svc.activate(actor, 1)).rejects.toMatchObject({ code: 'CONFLICT' });
+    await svc.discardDraft(actor);
+    expect((await svc.getDraft(actor)).stale).toBe(false);
+  });
+
+  it('a successful activation clears the draft', async () => {
+    const { actor } = await setup();
+    expect((await svc.getDraft(actor)).savedAt).toBeUndefined();
   });
 });

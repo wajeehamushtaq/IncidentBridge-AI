@@ -473,3 +473,63 @@ describe('closed loop: postmortem -> next release (PRD §2)', () => {
     expect(r.incident).toMatchObject({ status: 'INVESTIGATING', recovery: null, reopenCount: 1 });
   });
 });
+
+describe('policy proposal re-apply (site bug 2026-12-02)', () => {
+  it('an activated proposal whose gate was dropped from the configuration is listed and can be re-applied', async () => {
+    const id = await (async () => {
+      const i = await mitigatedIncident();
+      clock.advance(2 * 60_000);
+      await route(ev('HealthSignal', { service: 'booking-api', healthy: true }));
+      const v = await incidents.get(await actor(DEV), i);
+      await incidents.submitRecoveryCheck(await actor(DEV), i, v.incident.version, {
+        checkId: 'SERVICE_OWNER_CONFIRMED:booking-api',
+        outcome: 'PASSED',
+        summary: 'ok',
+      });
+      await route(
+        ev('QaResult', {
+          suiteId: 'regression',
+          kind: 'REGRESSION',
+          passed: true,
+          total: 1,
+          failed: 0,
+          incidentId: i,
+        }),
+      );
+      await incidents.confirmRestoration(
+        await actor(IC),
+        i,
+        (await incidents.get(await actor(IC), i)).incident.version,
+      );
+      return i;
+    })();
+    await learning.generateDraft(await actor(IC), id);
+    await learning.update(await actor(IC), id, 1, {
+      confirmedRootCause: 'Pool sizing regression',
+      tags: ['db-connection'],
+      preventionActions: [
+        {
+          title: 'Load-test pool limits',
+          serviceId: 'booking-api',
+          releaseRequirement: { evidenceKind: 'LOAD_TEST', tagsAny: ['db-connection'] },
+        },
+      ],
+    });
+    await learning.publish(await actor(IC), id, 2);
+    await drain();
+    const admin = await actor(ADMIN);
+    const [p] = await learning.listProposals(admin);
+    await learning.activateProposal(admin, p!.id, 1);
+    // An admin activates an older configuration that lacks the gate (e.g. from a draft saved earlier).
+    const v1 = (await inner.getEntity<{ config: unknown }>('configuration', 'v1'))!.payload.config;
+    await configSvc.activateDerived(admin, v1, 2, 'config.activate');
+    const listed = await learning.listProposals(admin);
+    expect(listed).toEqual([expect.objectContaining({ id: p!.id, status: 'ACTIVATED', gateMissing: true })]);
+    const re = await learning.activateProposal(admin, p!.id, 3);
+    expect(re).toMatchObject({ status: 'ACTIVATED', activatedConfigVersion: 4 });
+    expect(await learning.listProposals(admin)).toEqual([]);
+    await expect(learning.activateProposal(admin, p!.id, 4)).rejects.toMatchObject({
+      code: 'INVALID_TRANSITION',
+    });
+  });
+});
