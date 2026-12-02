@@ -13,6 +13,7 @@
  *   scenario4   ambiguous latency incident with competing infrastructure / vendor evidence
  *   scenario6   the same alert delivered 3 times, then re-fired twice
  *   health      healthy signal for booking-api
+ *   qa-result --incident <id> | --release <id> [--failed] [--kind REGRESSION|LOAD_TEST|SMOKE]   CI pipeline QA result
  *   mitigation-result --mitigation <id> [--outcome SUCCESS|FAILURE]   automation reports a mitigation result
  *   bad-signature   (security demo) request signed with the wrong secret, expect 401
  *   replay          (security demo) the same signed request sent twice, expect 202 then 401
@@ -179,6 +180,33 @@ async function main(): Promise<void> {
         mitigationId,
         outcome: oIdx >= 0 ? args[oIdx + 1] : 'SUCCESS',
         summary: '[Simulated] Deployment pipeline rollback job finished',
+      });
+      return;
+    }
+    case 'qa-result': {
+      const val = (flag: string) => {
+        const i = args.indexOf(flag);
+        return i >= 0 ? args[i + 1] : undefined;
+      };
+      const incidentId = val('--incident');
+      const release = val('--release');
+      if (!incidentId && !release) {
+        console.warn(
+          'Usage: qa-result --incident <id> | --release <id> [--failed] [--kind REGRESSION|LOAD_TEST|SMOKE]',
+        );
+        process.exitCode = 1;
+        return;
+      }
+      const failed = args.includes('--failed');
+      const kind = val('--kind') ?? 'REGRESSION';
+      await send('QaResult', {
+        suiteId: kind === 'LOAD_TEST' ? 'pool-load' : 'regression',
+        kind,
+        passed: !failed,
+        total: 412,
+        failed: failed ? 3 : 0,
+        ...(incidentId ? { incidentId } : {}),
+        ...(release ? { releaseId: release } : {}),
       });
       return;
     }
