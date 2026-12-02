@@ -51,6 +51,8 @@ export interface Incident {
   createdAt: string;
   updatedAt: string;
   closedAt: string | null;
+  reopenCount?: number;
+  recovery: RecoveryVerification | null;
   version: number;
 }
 export interface DeploymentRecord {
@@ -64,7 +66,16 @@ export interface DeploymentRecord {
   unapproved: boolean;
   source: string;
 }
-export type IncidentAction = 'triage' | 'startInvestigation' | 'addEvidence' | 'decideCause' | 'dismiss';
+export type IncidentAction =
+  | 'triage'
+  | 'startInvestigation'
+  | 'addEvidence'
+  | 'decideCause'
+  | 'dismiss'
+  | 'skipMitigation'
+  | 'confirmRestoration'
+  | 'close'
+  | 'reopen';
 export interface IncidentView {
   incident: Incident;
   rankedEvidence: (IncidentEvidence & { rank: number })[];
@@ -72,6 +83,7 @@ export interface IncidentView {
   serviceNames: Record<string, string>;
   commanderCandidates: string[];
   relatedDeployments: DeploymentRecord[];
+  submittableChecks: string[];
 }
 export interface IncidentSummary {
   id: string;
@@ -155,3 +167,68 @@ export interface MitigationView {
   allowedActions: MitigationAction[];
 }
 export const MITIGATION_TYPES = ['ROLLBACK', 'FORWARD_FIX', 'FEATURE_DISABLE', 'OPERATIONAL'];
+
+export interface RecoveryCheck {
+  id: string;
+  requirement: string;
+  serviceId: string | null;
+  status: 'MISSING' | 'PASSED' | 'FAILED' | 'NOT_APPLICABLE';
+  evidenceRef: string | null;
+  verifiedBy: string | null;
+  at: string | null;
+  note: string;
+}
+export interface RecoveryVerification {
+  round: number;
+  startedAt: string;
+  notBefore: string;
+  checks: RecoveryCheck[];
+  status: 'NOT_READY' | 'READY' | 'FAILED' | 'CONFIRMED';
+  confirmedBy: string | null;
+  confirmedAt: string | null;
+}
+export interface PreventionAction {
+  id: string;
+  title: string;
+  serviceId: string;
+  releaseRequirement: { evidenceKind: string; tagsAny: string[] } | null;
+  taskId: string | null;
+  status: 'OPEN' | 'DONE';
+}
+export interface Postmortem {
+  id: string;
+  incidentId: string;
+  title: string;
+  severity: string;
+  status: 'DRAFT' | 'PUBLISHED';
+  summary: string;
+  impact: string;
+  timeline: { at: string; action: string; actor: string; outcome: string }[];
+  hypotheses: { id: string; title: string; status: string; confidence: string }[];
+  confirmedRootCause: string;
+  contributingFactors: string[];
+  tags: string[];
+  mitigationSummary: string[];
+  preventionActions: PreventionAction[];
+  detectedAt: string;
+  restoredAt: string | null;
+  authors: string[];
+  publishedAt: string | null;
+  version: number;
+}
+export interface PostmortemView {
+  postmortem: Postmortem | null;
+  canGenerate: boolean;
+  canEdit: boolean;
+  canPublish: boolean;
+  similar: {
+    postmortemId: string;
+    incidentId: string;
+    title: string;
+    score: number;
+    publishedAt: string | null;
+  }[];
+  recurring: { serviceId: string; tag: string; count: number; postmortemIds: string[] }[];
+  allowedTags: string[];
+  services: { id: string; name: string }[];
+}

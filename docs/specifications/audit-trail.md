@@ -11,6 +11,19 @@
 | FR-F3 | Show the timeline per incident or release (by correlationId) and a global admin view (by time), both paginated |
 | FR-F4 | Hash-chain each record: `hash = sha256(prevHash + canonicalJSON(record))`, chained per correlationId. The chain can be verified from the admin view to **detect** tampering at the application level. This is not legal immutability |
 
+## Implementation decisions (Phase 5)
+
+- **The `ChainedAuditStore` decorator** wraps the storage port, so every audit record from any command, ingestion or configuration change is chained without callers doing anything.
+- **Each record** gets `seq`, `prevHash` and `hash` = sha256(prevHash | canonicalJson(record without chain fields)).
+- **Per-correlation head:** a head entity (`auditheads`) holds `{seq, lastHash}`. It is written in the same transaction with a version condition. Concurrent commits retry up to three times; aggregate conflicts are still reported as CONFLICT.
+- **`verifyChain`** reports:
+  - missing sequence numbers (deleted records);
+  - broken links (inserted or relinked records);
+  - hash mismatches (edited records).
+
+  Records written before chaining are counted as `legacyRecords`, not as breaks.
+- **Admin UI:** recent records (by time) and on-demand verification per correlation id.
+
 ## Rules
 - The application layer exposes no update or delete operation on audit records.
 - Audit records hold evidence *references* and sanitized reasons, never secrets or raw payloads.

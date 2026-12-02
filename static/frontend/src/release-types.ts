@@ -97,6 +97,7 @@ export interface FormOptions {
 export interface AuditRecord {
   id: string;
   at: string;
+  correlationId: string;
   actor: { type: string; accountId?: string };
   action: string;
   outcome: 'SUCCESS' | 'DENIED' | 'FAILED';

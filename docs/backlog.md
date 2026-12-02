@@ -56,12 +56,12 @@
 ## Phase 5 — Recovery, Audit, Learning (Dec 13–15, ~3d)
 | ID | Item | Pri | Est |
 |---|---|---|---|
-| E-1 | Readiness engine + RecoveryGuard flows. **TDD** | P0 | 0.75 |
-| E-2 | Recovery workspace UI | P0 | 0.5 |
-| F-A | Audit hash chain + timeline UI | P0 | 0.5 |
-| G-1 | Postmortem draft/publish + prevention Jira tasks | P0 | 0.5 |
-| G-2 | Similarity, recurrence, risk enrichment (closes the loop). **TDD** | P0 | 0.5 |
-| G-3 | Policy proposals + admin activation | P1 | 0.25 |
+| E-1 ☑ | Readiness engine + RecoveryGuard flows. **TDD** | P0 | 0.75 |
+| E-2 ☑ | Recovery workspace UI | P0 | 0.5 |
+| F-A ☑ | Audit hash chain + timeline UI | P0 | 0.5 |
+| G-1 ☑ | Postmortem draft/publish + prevention Jira tasks | P0 | 0.5 |
+| G-2 ☑ | Similarity, recurrence, risk enrichment (closes the loop). **TDD** | P0 | 0.5 |
+| G-3 ☑ | Policy proposals + admin activation | P1 | 0.25 |
 | H-1 | Admin workspace UI (config editor sections, validate/activate, failed events) | P0 | (spread over phases 2–5) |
 | G-4 | Confluence publishing | P2 | — |
 

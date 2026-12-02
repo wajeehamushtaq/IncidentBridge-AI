@@ -17,6 +17,20 @@
 | FR-G7 | Raise policy improvement proposals when a published postmortem has a `releaseRequirement`. A `PolicyProposal` (DRAFT) appears for the admin, who reviews the diff and activates it |
 | FR-G8 | (Stretch) Publish to Confluence in a configured space. Only after the scopes and API are verified |
 
+## Implementation decisions (Phase 5)
+
+- **One postmortem per incident** (key = incidentId). It can be generated once the incident is RESTORED or CLOSED.
+- **The draft** is built from recorded facts: the audit timeline, evidence, hypotheses with their statuses, and the mitigation summaries. Only a human-CONFIRMED cause pre-fills the root cause.
+- **Publishing requires** a root cause (at least 10 characters), at least one tag from the controlled vocabulary, and at least one prevention action.
+- **Side effects of publication** run in the `PostmortemPublished` consumer (`applyPublished`, idempotent):
+  1. upsert per-service history for ReleaseGuard;
+  2. create one Jira prevention task per action, owned by the service's owner team (stable id `incident:prevention:<action>`);
+  3. create a PolicyProposal for each action with a release requirement (the gate applies to the service, with the postmortem's tags).
+- **When a prevention task reaches DONE in Jira**, the reconcile hook marks the action DONE and updates history, so ReleaseGuard gate G2 is satisfied.
+- **Policy proposals** can only be activated by an ADMIN who is also a Jira admin. Activation goes through `ConfigurationService.activateDerived` (same validation, versioning and audit as any configuration change). Applying the same proposal twice changes nothing.
+- **Similarity:** Jaccard over services ∪ tags, at least 0.3, ties broken by recency. **Recurrence:** at least 2 published postmortems with the same service and tag within 180 days.
+- **Deferred:** Confluence publication (G-4).
+
 ## Acceptance criteria
 - **Given** a published postmortem for the Booking API pool exhaustion, tagged `db-connection`, with an open prevention action, **When** a new Booking API release tagged `db-connection` is assessed, **Then** `historical_recurrence` > 0, a warning links the postmortem, and gate G2 is evaluated.
 - **Given** a PolicyProposal, **When** a non-admin tries to activate it, **Then** the result is FORBIDDEN and audited. **When** an admin activates it, **Then** a new PolicyVersion becomes active, PolicyActivated is emitted, and the next assessment uses it.

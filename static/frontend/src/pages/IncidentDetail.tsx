@@ -8,6 +8,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { call, type ErrorDetail } from '../api';
 import { StatusBadge } from '../components/Badges';
 import { Mitigations } from '../components/Mitigations';
+import { PostmortemPanel } from '../components/PostmortemPanel';
+import { Recovery } from '../components/Recovery';
 import { ResponseTasks } from '../components/ResponseTasks';
 import { ErrorState, Loading } from '../components/States';
 import { CLASSIFICATION_LABEL, USER_EVIDENCE_KINDS, type IncidentView } from '../incident-types';
@@ -305,7 +307,6 @@ export function IncidentDetail({ incidentId, onBack }: { incidentId: string; onB
           {view.allowedActions.length === 0 && (
             <p style={muted}>No response actions are available to you right now.</p>
           )}
-          <p style={muted}>Recovery verification arrives in the next phase.</p>
         </section>
       </div>
 
@@ -398,6 +399,10 @@ export function IncidentDetail({ incidentId, onBack }: { incidentId: string; onB
         evidence={view.rankedEvidence}
         onIncidentChanged={reload}
       />
+
+      <Recovery view={view} onChanged={setView} />
+
+      <PostmortemPanel incidentId={inc.id} incidentVersion={inc.version} />
 
       <div style={grid2}>
         <section style={card} aria-labelledby="ev-h">

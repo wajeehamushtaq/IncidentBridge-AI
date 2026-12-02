@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-01. **Current phase:** 5 (Recovery, Audit, Learning), in progress.
+**Last updated:** 2026-12-02. **Current phase:** 5 (Recovery, Audit, Learning). The code is complete (333 tests, including the closed-loop end-to-end test). Site walkthrough pending.
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -12,7 +12,7 @@
 | 2 ReleaseGuard | Dec 1–4 | ◐ Deployed. Release flow verified by 181 automated tests; end-to-end Scenario 1 on the site still to be walked through with multiple test users |
 | 3 Incident Intelligence | Dec 5–8 | ☑ Verified on site 2026-12-01: signed ingestion live; Scenarios 2, 3, 4 and 6 run through the real web trigger; bad signature returns 401 and replay returns 401. Two site-only bugs found and fixed (legacy config defaults, empty-string attribute) |
 | 4 Orchestration + Mitigation | Dec 9–12 | ☑ Verified on site 2026-12-01: triage of a simulated P1 created 5 real Jira issues (NEX-1..5) as the app, with dependency link and cross-team blocker; audit shows tasks.update per issue. Mitigation approval flow needs multiple test users (pending walkthrough) |
-| 5 Recovery, Audit, Learning | Dec 13–15 | ☐ |
+| 5 Recovery, Audit, Learning | Dec 13–15 | ◐ Code complete (333 tests incl. closed loop); deployed; on-site walkthrough pending (needs test users) |
 | 6 Rovo | Dec 16–17 | ☐ |
 | 7 Hardening | Dec 18–19 | ☐ |
 | 8 Submission | Dec 20–21 | ☐ |
@@ -44,7 +44,11 @@ Legend:
 | Team Orchestrator: configurable response policies, idempotent task planning, real Jira issue creation as the app (adopt by label, linked dependencies, assignee), status sync (ack, done, orphaned), cross-team blockers, scheduled reconcile | Implemented (local) |
 | Mitigation: proposals with risk rating, distinct approvers, SoD, expiry, invalidation on new evidence, Jira execution task, human-recorded execution (and signed MitigationResult), incident state changes | Implemented (local) |
 | Outbox redelivery and scheduled reconcile trigger (every 5 min) | Implemented (local) |
-| Modules E–H (recovery, audit chain, learning, admin forms), Rovo agent | Planned |
+| RecoveryGuard: per-severity checks, owner/QA/monitoring evidence (manual or signed events), IC-only restoration, close requires postmortem, reopen | Implemented (local) |
+| AuditTrail hash chain per correlation id, admin explorer and chain verification | Implemented (local) |
+| IncidentMemory: postmortem generation and publish, history feeding release risk, prevention Jira tasks, policy proposals with admin activation, similarity and recurrence | Implemented (local) |
+| Signed QaResult ingestion (CI pipelines) for incidents and releases | Implemented (local) |
+| Admin forms (instead of JSON), Rovo agent | Planned |
 | Monitoring/CI/QA sources | Planned as **Simulated** (signed simulator, Phase 3) |
 | Outbox redelivery (scheduled reconciler) | Planned (Phase 4, backlog C-3) |
 | Confluence publishing | Deferred (stretch) |

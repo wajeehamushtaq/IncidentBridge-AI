@@ -3,7 +3,7 @@ import { view } from '@forge/bridge';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Loading } from './components/States';
-import { Admin } from './pages/Admin';
+import { AdminApp } from './pages/AdminApp';
 import { GlobalApp } from './pages/GlobalApp';
 
 function App() {
@@ -19,7 +19,7 @@ function App() {
   }, []);
 
   if (moduleKey === null) return <Loading label="Starting IncidentBridge…" />;
-  return moduleKey === 'incidentbridge-admin' ? <Admin /> : <GlobalApp />;
+  return moduleKey === 'incidentbridge-admin' ? <AdminApp /> : <GlobalApp />;
 }
 
 const root = document.getElementById('root');

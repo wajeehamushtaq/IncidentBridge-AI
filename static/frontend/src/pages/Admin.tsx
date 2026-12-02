@@ -47,7 +47,7 @@ function Issues({ result }: { result: ValidationResult }) {
   );
 }
 
-export function Admin() {
+export function ConfigurationAdmin() {
   const [draftState, reload] = useResource(() => call<DraftView>('config.getDraft'));
   const [text, setText] = useState('');
   const [parseError, setParseError] = useState<string | null>(null);
@@ -67,9 +67,9 @@ export function Admin() {
   if (draftState.status === 'loading') return <Loading label="Loading configuration…" />;
   if (draftState.status === 'error') {
     return (
-      <main style={{ padding: 24 }}>
+      <div>
         <ErrorState error={draftState.error} onRetry={reload} />
-      </main>
+      </div>
     );
   }
   const activeVersion = draftState.data.activeVersion;
@@ -140,10 +140,7 @@ export function Admin() {
   };
 
   return (
-    <main style={{ padding: 24, maxWidth: 1100, display: 'grid', gap: 16 }}>
-      <Heading size="large" as="h1">
-        IncidentBridge AI: Administration
-      </Heading>
+    <div style={{ display: 'grid', gap: 16 }}>
       <p>
         Active configuration:{' '}
         {activeVersion === 0 ? (
@@ -243,6 +240,6 @@ export function Admin() {
           </ul>
         )}
       </section>
-    </main>
+    </div>
   );
 }

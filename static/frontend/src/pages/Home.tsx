@@ -84,9 +84,10 @@ export function Home() {
 
           <SectionMessage appearance="discovery" title="Build status">
             <p>
-              Implemented: configuration, authorization, ReleaseGuard (risk, gates, approvals) and Incident
-              Intelligence (signed alert ingestion, dedup, deployment correlation, evidence ranking). Planned:
-              response tasks, mitigation, recovery and learning.
+              Implemented: configuration, authorization, ReleaseGuard, Incident Intelligence, Team
+              Orchestrator (real Jira tasks), governed mitigation, RecoveryGuard, a hash-chained audit trail
+              and IncidentMemory (postmortems feeding future release risk). Planned: Rovo Reliability
+              Commander.
             </p>
           </SectionMessage>
         </section>
