@@ -14,7 +14,7 @@
 | 4 Orchestration + Mitigation | Dec 9–12 | ☑ Verified on site 2026-12-01: triage of a simulated P1 created 5 real Jira issues (NEX-1..5) as the app, with dependency link and cross-team blocker; audit shows tasks.update per issue. Mitigation approval flow needs multiple test users (pending walkthrough) |
 | 5 Recovery, Audit, Learning | Dec 13–15 | ◐ Deployed. On the site: recovery to restoration, postmortem published, prevention Jira task created, proposal activated, next release BLOCKED by recurrence with the real incident linked. Lost-update bug found and fixed (337 tests) |
 | 6 Rovo | Dec 16–17 | ☑ Verified on site 2026-12-03: agent "Reliability Commander" answers in Rovo chat from live data, refuses to approve, ignores injected instructions. 5/16 eval cases passed (owner-reported); full run pending |
-| 7 Hardening | Dec 18–19 | ◐ Display names, code splitting, UI and accessibility tests, resolver authorization sweep and security review (SR-1 fixed). Pending: full eval run with transcripts, multi-user walkthrough |
+| 7 Hardening | Dec 18–19 | ◐ Display names (verified on site 2026-12-03), code splitting, UI and accessibility tests, resolver authorization sweep and security review (SR-1 fixed). Pending: full eval run with transcripts, multi-user walkthrough |
 | 8 Submission | Dec 20–21 | ☐ |
 
 ## Feature status
