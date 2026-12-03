@@ -25,10 +25,16 @@ jobs:
       - name: Search users
         run: |
           if [ "$QUERIES" = "*" ]; then
-            curl -sf -u "$FORGE_EMAIL:$FORGE_API_TOKEN" -H "Accept: application/json" \
-              "https://$FORGE_SITE/rest/api/3/users/search?maxResults=200" \
-              | jq -r '.[] | select(.accountType=="atlassian") | "\(.accountId)\t\(.displayName)\tactive=\(.active)"' \
-              || echo "lookup failed"
+            start=0
+            while :; do
+              page=$(curl -sf -u "$FORGE_EMAIL:$FORGE_API_TOKEN" -H "Accept: application/json" \
+                "https://$FORGE_SITE/rest/api/3/users/search?startAt=$start&maxResults=100") || { echo "lookup failed"; exit 1; }
+              n=$(echo "$page" | jq 'length')
+              echo "$page" | jq -r '.[] | select(.accountType=="atlassian" and .active==true) | "\(.accountId)\t\(.displayName)"'
+              [ "$n" -eq 0 ] && break
+              start=$((start + n))
+              [ "$start" -ge 5000 ] && break
+            done
             exit 0
           fi
           IFS=',' read -ra QS <<< "$QUERIES"
