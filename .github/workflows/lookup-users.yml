@@ -1,0 +1,35 @@
+# Read-only helper: finds Atlassian account ids on the dev site for role assignment in IncidentBridge.
+# It only searches users (GET /rest/api/3/user/search) and prints account id, display name and type.
+# It changes nothing. Role assignment itself is done by an admin in the IncidentBridge admin page.
+name: Look up users (dev site, read-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      queries:
+        description: Comma-separated emails or names to search for
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  lookup:
+    runs-on: ubuntu-latest
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+      FORGE_SITE: one-atlas-uydc.atlassian.net
+      QUERIES: ${{ inputs.queries }}
+    steps:
+      - name: Search users
+        run: |
+          IFS=',' read -ra QS <<< "$QUERIES"
+          for q in "${QS[@]}"; do
+            q="$(echo "$q" | xargs)"
+            echo "== $q"
+            curl -sf -G -u "$FORGE_EMAIL:$FORGE_API_TOKEN" -H "Accept: application/json" \
+              --data-urlencode "query=$q" "https://$FORGE_SITE/rest/api/3/user/search" \
+              | jq -r '.[] | "\(.accountId)\t\(.displayName)\t\(.accountType)\tactive=\(.active)"' \
+              || echo "lookup failed"
+          done
