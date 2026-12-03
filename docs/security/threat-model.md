@@ -64,3 +64,19 @@ flowchart LR
 - The HMAC secret is a single shared secret per install. Rotation is manual in the MVP.
 - Rovo LLM behaviour is non-deterministic. The controls limit its impact (read-only) but cannot guarantee its output.
 - A judge installation uses the developer's distribution. Data stays on the judge's site.
+
+## 5. Phase 7 security review (2026-12-03)
+Scope: all 53 Custom UI resolvers, the 8 Rovo actions, the ingestion web trigger, frontend rendering and logging.
+
+| # | Finding | Severity | Status |
+|---|---|---|---|
+| SR-1 | 12 commands (release evidence/assessment/approve/reject/cancel, mitigation approve/reject/cancel/start/record, proposal activate/reject) loaded the target **before** the role check. A signed-in user without a role could tell existing ids from unknown ones (NOT_FOUND vs FORBIDDEN). | Low (ids are random UUIDs; no data returned) | **Fixed**: `assertMayAttempt` (role-only) runs before loading. The full check (SoD, ownership) still runs after loading. The denied attempt is audited. Regression test: `tests/security/resolver-authz.test.ts` |
+| SR-2 | The AI eval dataset was not valid YAML (unquoted `: `) | Low (tooling) | **Fixed**, with a contract test |
+
+Checked with no finding:
+- Every resolver refuses unauthenticated callers. Every resolver except `me.get` refuses role-less callers (automated sweep).
+- Strict schemas reject an actor id in a payload. Identity comes only from the invocation context, for resolvers and for Rovo actions.
+- No `dangerouslySetInnerHTML` or `eval`. External links accept only https and open with `rel="noreferrer noopener"`. Jira links use the platform `siteUrl`.
+- Internal errors map to a generic `INTERNAL` message. Logs use an allow-list of keys (no payloads, text or secrets).
+- Display names are fetched as the signed-in user, so Jira profile-visibility rules apply. They are display-only; authorization never uses names.
+- The "Ask Reliability Commander" prompt contains only ids, never user-entered text.

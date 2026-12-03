@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-03. **Current phase:** 6 (Rovo agent). Verified on the site 2026-12-03 (361 tests). Next: Phase 7 hardening.
+**Last updated:** 2026-12-03. **Current phase:** 7 (Hardening). 474 backend tests and 12 UI/accessibility tests.
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -14,7 +14,7 @@
 | 4 Orchestration + Mitigation | Dec 9–12 | ☑ Verified on site 2026-12-01: triage of a simulated P1 created 5 real Jira issues (NEX-1..5) as the app, with dependency link and cross-team blocker; audit shows tasks.update per issue. Mitigation approval flow needs multiple test users (pending walkthrough) |
 | 5 Recovery, Audit, Learning | Dec 13–15 | ◐ Deployed. On the site: recovery to restoration, postmortem published, prevention Jira task created, proposal activated, next release BLOCKED by recurrence with the real incident linked. Lost-update bug found and fixed (337 tests) |
 | 6 Rovo | Dec 16–17 | ☑ Verified on site 2026-12-03: agent "Reliability Commander" answers in Rovo chat from live data, refuses to approve, ignores injected instructions. 5/16 eval cases passed (owner-reported); full run pending |
-| 7 Hardening | Dec 18–19 | ☐ |
+| 7 Hardening | Dec 18–19 | ◐ Display names, code splitting, UI and accessibility tests, resolver authorization sweep and security review (SR-1 fixed). Pending: full eval run with transcripts, multi-user walkthrough |
 | 8 Submission | Dec 20–21 | ☐ |
 
 ## Feature status
@@ -92,7 +92,6 @@ Legend:
   - an activated proposal whose gate is missing can be re-applied.
 
 ## Known limitations
-- The UI shows raw Atlassian account IDs (e.g. Commander). Display-name resolution is planned for Phase 7 polish.
 - Escalation timers (C-5) are deferred.
 - The configuration on the site predates response policies. Reload the NexaWork template to get them (setup guide Part 8).
 - Infrastructure or health evidence for a shared dependency (e.g. Database Infrastructure) is attached to every open incident whose services depend on it. This is by design (impact propagation), but it can add noise when many incidents are open.
@@ -100,7 +99,7 @@ Legend:
 - Evidence-ranking constants are fixed in code, not configurable (MVP).
 - Jira-event-based incident detection (B-8) is deferred.
 - Four legacy custom entities (orgconfig, audit, release, selftest) stay declared but unused (S4).
-- Phase 2 has no Playwright UI e2e tests yet. The release flow is covered by integration tests against in-memory adapters. UI e2e with a mocked bridge is planned for Phase 7.
+- UI tests are component-level (jsdom, mocked bridge), not browser end-to-end. The real site is checked manually.
 - Recurrence history in Phase 2 comes only from the demo seed. Real postmortems feed it in Phase 5.
 - Deployment events (DEPLOYING/MONITORING) arrive with the simulator in Phase 3.
 - No backend invocation of Rovo. The agent is advisory and read-only. Its answer quality is measured manually (`docs/testing/ai-eval-report.md`), not guaranteed.
@@ -108,5 +107,5 @@ Legend:
 - CES list queries are eventually consistent.
 - The error codes for KVS conditional writes are unverified until the on-site self-test runs.
 - The admin configuration editor is raw JSON in Phase 1. Forms are planned.
-- The frontend bundle is 683 KB minified (197 KB gzip). Code splitting is planned for Phase 7.
+- The initial frontend chunk is 634 KB minified (186 KB gzip), mostly React and Atlaskit. Pages load on demand.
 - Outbox events are pushed after commit. Until the reconciler exists (Phase 4), a failed push leaves the event in the outbox undelivered. Phase 1 has no side-effecting consumers, so nothing is lost functionally.

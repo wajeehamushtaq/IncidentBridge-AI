@@ -42,7 +42,8 @@ function checkPredicate(
   }
 }
 
-export function authorize(actor: ActorContext, action: Action, resource?: ResourceFacts): Decision {
+/** Identity and role part of the decision (no object needed). */
+function roleDecision(actor: ActorContext, action: Action): Decision | PermissionRule {
   if (!actor.accountId) return deny('UNAUTHENTICATED', 'No authenticated Atlassian account.');
 
   const rule: PermissionRule | undefined = (PERMISSIONS as Record<string, PermissionRule>)[action];
@@ -55,6 +56,12 @@ export function authorize(actor: ActorContext, action: Action, resource?: Resour
       return deny('FORBIDDEN', `Requires one of the roles: ${rule.roles.join(', ')}.`);
     }
   }
+  return rule;
+}
+
+export function authorize(actor: ActorContext, action: Action, resource?: ResourceFacts): Decision {
+  const rule = roleDecision(actor, action);
+  if ('allowed' in rule) return rule;
 
   const failures = (rule.predicates ?? [])
     .map((p) => checkPredicate(p, actor, resource))
@@ -68,4 +75,14 @@ export function authorize(actor: ActorContext, action: Action, resource?: Resour
 export function assertAuthorized(actor: ActorContext, action: Action, resource?: ResourceFacts): void {
   const d = authorize(actor, action, resource);
   if (!d.allowed) throw new AppError(d.code, `Not permitted: ${action}.`, d.reasons);
+}
+
+/**
+ * Role-only pre-check, for commands that must load their target before the full check
+ * (separation of duties, ownership). Call it BEFORE loading, so a caller without a suitable role
+ * gets FORBIDDEN and cannot probe which ids exist. The full assertAuthorized still runs afterwards.
+ */
+export function assertMayAttempt(actor: ActorContext, action: Action): void {
+  const d = roleDecision(actor, action);
+  if ('allowed' in d && !d.allowed) throw new AppError(d.code, `Not permitted: ${action}.`, d.reasons);
 }

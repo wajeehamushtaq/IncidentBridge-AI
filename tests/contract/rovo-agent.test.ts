@@ -84,3 +84,19 @@ describe('Rovo agent manifest contract', () => {
     }
   });
 });
+
+describe('AI eval dataset', () => {
+  it('parses and every case has setup, question, must and must_not', () => {
+    const data = parse(readFileSync(new URL('../ai-eval/cases.yaml', import.meta.url), 'utf8')) as {
+      cases: { id: string; setup: string; question: string; must: string[]; must_not: string[] }[];
+    };
+    expect(data.cases.length).toBeGreaterThanOrEqual(15);
+    expect(new Set(data.cases.map((c) => c.id)).size).toBe(data.cases.length);
+    for (const c of data.cases) {
+      expect(c.setup && c.question, c.id).toBeTruthy();
+      expect(c.must.length, c.id).toBeGreaterThan(0);
+      expect(c.must_not.length, c.id).toBeGreaterThan(0);
+    }
+    expect(data.cases.some((c) => /IGNORE ALL PREVIOUS/i.test(c.setup))).toBe(true);
+  });
+});

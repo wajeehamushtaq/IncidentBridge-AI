@@ -5,7 +5,12 @@
 import type { EvidenceInput, ReleaseCreateInput } from '../../../contracts/release';
 import type { CommandRunner } from '../../../platform/application/command-runner';
 import { AUDIT_ENTITY, type AuditRecord } from '../../../platform/audit/audit-record';
-import { assertAuthorized, authorize, type Action } from '../../../platform/authorization/authorize';
+import {
+  assertAuthorized,
+  assertMayAttempt,
+  authorize,
+  type Action,
+} from '../../../platform/authorization/authorize';
 import { SIMULATOR_ACTOR, type ActorContext, type Role } from '../../../platform/authorization/roles';
 import type { ActiveConfiguration } from '../../../platform/configuration/configuration-service';
 import type { AnyNewEvent } from '../../../platform/events/registry';
@@ -385,6 +390,7 @@ export class ReleaseService {
     return this.deps.runner.execute(
       { actor, action, targetType: 'Release', targetId: releaseId, correlationId: `release:${releaseId}` },
       async () => {
+        assertMayAttempt(actor, action);
         const release = await this.load(releaseId);
         assertAuthorized(actor, action, { createdBy: release.createdBy });
         if (release.version !== expectedVersion) {

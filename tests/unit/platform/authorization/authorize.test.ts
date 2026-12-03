@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorize, type Action } from '../../../../src/platform/authorization/authorize';
+import { assertMayAttempt, authorize, type Action } from '../../../../src/platform/authorization/authorize';
 import { PERMISSIONS, type PermissionRule } from '../../../../src/platform/authorization/permissions';
 import { ROLES, type ActorContext, type Role } from '../../../../src/platform/authorization/roles';
 
@@ -142,6 +142,32 @@ describe('permission matrix integrity', () => {
   it('every approve action enforces separation of duties', () => {
     for (const [action, rule] of Object.entries(PERMISSIONS as Record<string, PermissionRule>)) {
       if (action.endsWith('.approve')) expect(rule.predicates ?? [], action).toContain('notCreator');
+    }
+  });
+});
+
+describe('assertMayAttempt: role-only pre-check before loading the target', () => {
+  it('refuses callers without a suitable role (FORBIDDEN) or without identity (UNAUTHENTICATED)', () => {
+    expect(() => assertMayAttempt(actor([]), 'release.approve')).toThrow(/Not permitted/);
+    expect(() =>
+      assertMayAttempt(actor(['RELEASE_MANAGER'], { accountId: '' }), 'release.approve'),
+    ).toThrowError(expect.objectContaining({ code: 'UNAUTHENTICATED' }));
+    expect(() => assertMayAttempt(actor(['ADMIN']), 'unknown.action' as Action)).toThrowError(
+      expect.objectContaining({ code: 'FORBIDDEN' }),
+    );
+  });
+
+  it('lets a suitable role through even though object predicates (SoD) are not yet checkable', () => {
+    expect(() => assertMayAttempt(actor(['RELEASE_MANAGER']), 'release.approve')).not.toThrow();
+    expect(authorize(actor(['RELEASE_MANAGER']), 'release.approve').allowed).toBe(false);
+  });
+
+  it('honours the Jira-admin bootstrap exactly like authorize', () => {
+    const boot = actor([], { bootstrap: true, isJiraAdmin: true });
+    for (const [action, rule] of Object.entries(PERMISSIONS) as [Action, PermissionRule][]) {
+      const roleOk = rule.roles === 'ANY_AUTHENTICATED' || rule.allowJiraAdminBootstrap === true;
+      if (roleOk) expect(() => assertMayAttempt(boot, action), action).not.toThrow();
+      else expect(() => assertMayAttempt(boot, action), action).toThrow();
     }
   });
 });

@@ -8,9 +8,9 @@
 | Integration (use cases + in-memory adapters) | Vitest | `tests/integration` | Yes | In-memory repos, fake JiraGateway, fake Queue, fixed Clock |
 | Adapter tests (Forge adapters) | Vitest + `vi.mock('@forge/kvs' / '@forge/api')` | `tests/integration/adapters` | Yes | Check request shapes and error mapping (429/5xx/404) |
 | Contract | Vitest + Zod | `tests/contract` | Yes | Valid and invalid fixtures for every ingestion type, event and resolver I/O |
-| Security | Vitest | `tests/security` | Yes | HMAC, replay, IDOR, escalation, SoD, strict payloads, injection strings |
+| Security | Vitest | `tests/security` | Yes | HMAC, replay, IDOR, escalation, SoD, strict payloads, injection strings. `resolver-authz.test.ts` calls **all** resolvers through the real resolver module as unauthenticated and role-less callers |
 | Reliability | Vitest | `tests/reliability` | Yes | Duplicates, out-of-order events, concurrent saves, retries, partial failure |
-| E2E (UI) | Playwright + mocked `@forge/bridge` | `tests/e2e` | Yes | The Custom UI runs on Vite dev with an `invoke` mock backed by the in-memory app |
+| UI + accessibility | Vitest + jsdom + Testing Library, mocked `@forge/bridge`, axe-core (WCAG 2.1 A/AA) | `static/frontend/tests` | Yes | **Changed in Phase 7:** component-level page tests instead of Playwright (faster, no browser in CI). Colour contrast cannot be computed in jsdom; it relies on Atlaskit design tokens |
 | Real-site verification | Manual checklist | `docs/testing/site-checklist.md` | No | Run on the dev site per phase. Results recorded with the date |
 | AI evaluation | Manual rubric | `tests/ai-eval` | No | See the Rovo spec |
 

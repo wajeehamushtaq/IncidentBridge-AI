@@ -3,7 +3,12 @@
  * AI and the app never execute changes: humans approve and execute, and the app records decisions and evidence.
  */
 import type { CommandRunner } from '../../../platform/application/command-runner';
-import { assertAuthorized, authorize, type Action } from '../../../platform/authorization/authorize';
+import {
+  assertAuthorized,
+  assertMayAttempt,
+  authorize,
+  type Action,
+} from '../../../platform/authorization/authorize';
 import { SIMULATOR_ACTOR, type ActorContext } from '../../../platform/authorization/roles';
 import type { ActiveConfiguration } from '../../../platform/configuration/configuration-service';
 import type {
@@ -474,6 +479,7 @@ export class MitigationService {
         correlationId: `incident:${rec0?.payload.incidentId ?? 'unknown'}`,
       },
       async () => {
+        assertMayAttempt(actor, action);
         if (!rec0) throw new AppError('NOT_FOUND', 'Mitigation proposal not found.');
         assertAuthorized(actor, action, { createdBy: rec0.payload.proposedBy });
         if (rec0.version !== expectedVersion)

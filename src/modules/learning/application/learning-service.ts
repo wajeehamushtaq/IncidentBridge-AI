@@ -8,7 +8,7 @@
  */
 import type { CommandRunner } from '../../../platform/application/command-runner';
 import { AUDIT_ENTITY, type AuditRecord } from '../../../platform/audit/audit-record';
-import { assertAuthorized, authorize } from '../../../platform/authorization/authorize';
+import { assertAuthorized, assertMayAttempt, authorize } from '../../../platform/authorization/authorize';
 import { SIMULATOR_ACTOR, type ActorContext } from '../../../platform/authorization/roles';
 import type {
   ActiveConfiguration,
@@ -451,6 +451,7 @@ export class LearningService {
         correlationId: `proposal:${proposalId}`,
       },
       async () => {
+        assertMayAttempt(actor, action);
         const rec = await this.deps.store.getEntity<PolicyProposal>(PROPOSAL_ENTITY, proposalId);
         if (!rec) throw new AppError('NOT_FOUND', 'Policy proposal not found.');
         // AI/system-created proposals: the activator must be a human admin (and Jira admin), never the creator.
