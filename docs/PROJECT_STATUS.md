@@ -61,6 +61,7 @@ Legend:
    - Effect: `forge lint` crashes (it downloads API specifications from developer.atlassian.com), and `forge deploy` fails while fetching the runtime component.
    - The user's browser on the same network passes (2026-12-01: `/status` returns RUNNING), so the WAF blocks non-browser clients from this IP.
    - **Resolution:** deploy from GitHub Actions, whose runners are not blocked (blocker 3).
+   - **2026-12-03: resolved on a different network.** developer.atlassian.com, the runtime CDN and the site return 200, and `forge lint` runs locally. GitHub Actions stays the deploy path because it is reproducible.
 
 ## Decisions log
 - 2026-11-27: Target "Apps for Software Teams" plus the "Best Agents – Rovo" bonus. Both are confirmed eligible under the official rules.
