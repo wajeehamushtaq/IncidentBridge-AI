@@ -352,6 +352,24 @@ export class LearningService {
     );
   }
 
+  /** Open prevention actions from published postmortems (what still raises release risk). */
+  async outstandingPrevention(actor: ActorContext, serviceId?: string) {
+    assertAuthorized(actor, 'incident.list');
+    const published = await this.published();
+    return published.flatMap((pm) =>
+      pm.preventionActions
+        .filter((a) => a.status === 'OPEN' && (!serviceId || a.serviceId === serviceId))
+        .map((a) => ({
+          actionId: a.id,
+          title: { untrusted_text: sanitizeText(a.title, 200) },
+          serviceId: a.serviceId,
+          fromIncidentId: pm.incidentId,
+          jiraTaskId: a.taskId,
+          releaseRequirement: a.releaseRequirement,
+        })),
+    );
+  }
+
   // ---------------- policy proposals (admin) ----------------
 
   /** Open proposals, plus activated ones whose gate is no longer in the active configuration (can be re-applied). */

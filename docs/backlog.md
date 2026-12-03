@@ -68,10 +68,10 @@
 ## Phase 6 — Rovo (Dec 16–17, ~2d)
 | ID | Item | Pri | Est |
 |---|---|---|---|
-| R-1 | Agent module + prompt | P0 | 0.25 |
-| R-2 | 8 GET actions reusing the queries, with authz | P0 | 0.75 |
-| R-3 | "Ask Commander" button through `rovo.open` | P1 | 0.25 |
-| R-4 | AI eval dataset + manual run + report | P0 | 0.75 |
+| R-1 ☑ | Agent module + prompt | P0 | 0.25 |
+| R-2 ☑ | 8 GET actions reusing the queries, with authz | P0 | 0.75 |
+| R-3 ☑ | "Ask Commander" button through `rovo.open` | P1 | 0.25 |
+| R-4 ◐ (dataset done; manual run pending) | AI eval dataset + manual run + report | P0 | 0.75 |
 
 ## Phase 7 — Hardening (Dec 18–19, ~2d)
 Full suites, security review, quota sanity check, clean-site install test, accessibility pass, trace report, dashboard trends computed from recorded events.

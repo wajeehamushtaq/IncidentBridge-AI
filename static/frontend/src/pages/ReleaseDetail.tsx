@@ -7,6 +7,7 @@ import Textfield from '@atlaskit/textfield';
 import { useEffect, useState, type FormEvent } from 'react';
 import { call, type ErrorDetail } from '../api';
 import { BandBadge, GateBadge, StatusBadge } from '../components/Badges';
+import { AskCommander } from '../components/AskCommander';
 import { ErrorState, Loading } from '../components/States';
 import {
   EVIDENCE_KINDS,
@@ -330,6 +331,10 @@ export function ReleaseDetail({ releaseId, onBack }: { releaseId: string; onBack
           v{r.version} · created {new Date(r.createdAt).toLocaleString()}
         </span>
       </div>
+      <AskCommander
+        label="Ask Reliability Commander"
+        prompt={`Explain the risk of release ${r.id}: why it has this decision, unmet gates, unknowns, missing evidence and who must act.`}
+      />
       {error && <ErrorState error={error} />}
 
       <div style={grid2}>

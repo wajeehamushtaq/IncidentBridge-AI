@@ -7,6 +7,7 @@ import Textfield from '@atlaskit/textfield';
 import { useEffect, useState, type FormEvent } from 'react';
 import { call, type ErrorDetail } from '../api';
 import { StatusBadge } from '../components/Badges';
+import { AskCommander } from '../components/AskCommander';
 import { Mitigations } from '../components/Mitigations';
 import { PostmortemPanel } from '../components/PostmortemPanel';
 import { Recovery } from '../components/Recovery';
@@ -196,6 +197,10 @@ export function IncidentDetail({ incidentId, onBack }: { incidentId: string; onB
           {inc.source === 'ALERT' ? `${inc.alertCount} alert(s)` : 'declared manually'}
         </span>
       </div>
+      <AskCommander
+        label="Ask Reliability Commander"
+        prompt={`Explain incident ${inc.id}: facts, hypotheses, unknowns, team blockers and recommended next steps by role.`}
+      />
       {error && <ErrorState error={error} />}
 
       <SectionMessage
