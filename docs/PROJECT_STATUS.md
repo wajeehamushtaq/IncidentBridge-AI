@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-03. **Current phase:** 6 (Rovo agent). The code is complete (361 tests). Deploy and the Rovo chat walkthrough are pending.
+**Last updated:** 2026-12-03. **Current phase:** 6 (Rovo agent). Verified on the site 2026-12-03 (361 tests). Next: Phase 7 hardening.
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -13,7 +13,7 @@
 | 3 Incident Intelligence | Dec 5–8 | ☑ Verified on site 2026-12-01: signed ingestion live; Scenarios 2, 3, 4 and 6 run through the real web trigger; bad signature returns 401 and replay returns 401. Two site-only bugs found and fixed (legacy config defaults, empty-string attribute) |
 | 4 Orchestration + Mitigation | Dec 9–12 | ☑ Verified on site 2026-12-01: triage of a simulated P1 created 5 real Jira issues (NEX-1..5) as the app, with dependency link and cross-team blocker; audit shows tasks.update per issue. Mitigation approval flow needs multiple test users (pending walkthrough) |
 | 5 Recovery, Audit, Learning | Dec 13–15 | ◐ Deployed. On the site: recovery to restoration, postmortem published, prevention Jira task created, proposal activated, next release BLOCKED by recurrence with the real incident linked. Lost-update bug found and fixed (337 tests) |
-| 6 Rovo | Dec 16–17 | ◐ Agent "Reliability Commander" with 8 read-only actions, prompt, Ask buttons and an eval dataset (16 cases). Deploy and the manual eval run are pending |
+| 6 Rovo | Dec 16–17 | ☑ Verified on site 2026-12-03: agent "Reliability Commander" answers in Rovo chat from live data, refuses to approve, ignores injected instructions. 5/16 eval cases passed (owner-reported); full run pending |
 | 7 Hardening | Dec 18–19 | ☐ |
 | 8 Submission | Dec 20–21 | ☐ |
 
@@ -48,7 +48,7 @@ Legend:
 | AuditTrail hash chain per correlation id, admin explorer and chain verification | Implemented (local) |
 | IncidentMemory: postmortem generation and publish, history feeding release risk, prevention Jira tasks, policy proposals with admin activation, similarity and recurrence | Implemented (local) |
 | Signed QaResult ingestion (CI pipelines) for incidents and releases | Implemented (local) |
-| Rovo agent "Reliability Commander": 8 GET actions with UI-equal authorization, context-only identity, untrusted-text marking, size cap; Ask buttons via `rovo.open` | Implemented (local) |
+| Rovo agent "Reliability Commander": 8 GET actions with UI-equal authorization, context-only identity, untrusted-text marking, size cap; Ask buttons via `rovo.open` | Implemented (verified in Rovo chat) |
 | Admin forms (instead of JSON) | Planned |
 | Monitoring/CI/QA sources | Planned as **Simulated** (signed simulator, Phase 3) |
 | Outbox redelivery (scheduled reconciler) | Planned (Phase 4, backlog C-3) |
@@ -104,7 +104,6 @@ Legend:
 - Recurrence history in Phase 2 comes only from the demo seed. Real postmortems feed it in Phase 5.
 - Deployment events (DEPLOYING/MONITORING) arrive with the simulator in Phase 3.
 - No backend invocation of Rovo. The agent is advisory and read-only. Its answer quality is measured manually (`docs/testing/ai-eval-report.md`), not guaranteed.
-- The Rovo action handler's context shape is inferred from the docs. The first site call logs the key names to confirm it.
 - The audit trail is tamper-evident at the application level only (hash chain planned for Phase 5).
 - CES list queries are eventually consistent.
 - The error codes for KVS conditional writes are unverified until the on-site self-test runs.
