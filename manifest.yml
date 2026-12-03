@@ -59,7 +59,7 @@ modules:
   action:
     - key: get-incident-context
       name: Get incident context
-      function: get-incident-context-fn
+      function: agent-incident
       actionVerb: GET
       description: Get facts, hypotheses (not confirmed causes), classification and recovery status of an IncidentBridge incident. Without incidentId, lists open incidents.
       inputs:
@@ -70,7 +70,7 @@ modules:
           description: IncidentBridge incident id. Leave empty to list open incidents.
     - key: get-ranked-evidence
       name: Get ranked evidence
-      function: get-ranked-evidence-fn
+      function: agent-evidence
       actionVerb: GET
       description: Get the ranked evidence of an incident with evidence ids, sources and timestamps. Use the ids to cite facts.
       inputs:
@@ -81,7 +81,7 @@ modules:
           description: IncidentBridge incident id
     - key: find-similar-incidents
       name: Find similar incidents
-      function: find-similar-incidents-fn
+      function: agent-similar
       actionVerb: GET
       description: Find similar past incidents (published postmortems) and recurring service/tag patterns for an incident.
       inputs:
@@ -92,7 +92,7 @@ modules:
           description: IncidentBridge incident id
     - key: get-team-blockers
       name: Get team tasks and blockers
-      function: get-team-blockers-fn
+      function: agent-blockers
       actionVerb: GET
       description: Get the Jira response tasks of an incident by team, their status, acknowledgement and cross-team blockers.
       inputs:
@@ -103,7 +103,7 @@ modules:
           description: IncidentBridge incident id
     - key: get-mitigation-and-recovery
       name: Get mitigation and recovery status
-      function: get-mitigation-and-recovery-fn
+      function: agent-mitigation
       actionVerb: GET
       description: Get mitigation proposals (approvals still required, expiry, execution) and recovery verification readiness of an incident. Read-only.
       inputs:
@@ -114,7 +114,7 @@ modules:
           description: IncidentBridge incident id
     - key: get-incident-timeline
       name: Get incident timeline
-      function: get-incident-timeline-fn
+      function: agent-timeline
       actionVerb: GET
       description: 'Get the audited timeline of an incident: who did what, when, and whether it succeeded or was denied.'
       inputs:
@@ -125,7 +125,7 @@ modules:
           description: IncidentBridge incident id
     - key: get-release-risk
       name: Get release risk
-      function: get-release-risk-fn
+      function: agent-release-risk
       actionVerb: GET
       description: 'Get the risk assessment of a release: score, unmet mandatory gates, unknown factors, missing evidence, related past incidents. Without releaseId, lists recent releases.'
       inputs:
@@ -136,7 +136,7 @@ modules:
           description: IncidentBridge release id. Leave empty to list recent releases.
     - key: get-outstanding-prevention
       name: Get outstanding prevention actions
-      function: get-outstanding-prevention-fn
+      function: agent-prevention
       actionVerb: GET
       description: List open prevention actions from published postmortems (optionally for one service) that still raise release risk.
       inputs:
@@ -154,21 +154,21 @@ modules:
       queue: domain-events
       function: domain-events
   function:
-    - key: get-incident-context-fn
+    - key: agent-incident
       handler: index.getIncidentContext
-    - key: get-ranked-evidence-fn
+    - key: agent-evidence
       handler: index.getRankedEvidence
-    - key: find-similar-incidents-fn
+    - key: agent-similar
       handler: index.findSimilarIncidents
-    - key: get-team-blockers-fn
+    - key: agent-blockers
       handler: index.getTeamBlockers
-    - key: get-mitigation-and-recovery-fn
+    - key: agent-mitigation
       handler: index.getMitigationAndRecovery
-    - key: get-incident-timeline-fn
+    - key: agent-timeline
       handler: index.getIncidentTimeline
-    - key: get-release-risk-fn
+    - key: agent-release-risk
       handler: index.getReleaseRisk
-    - key: get-outstanding-prevention-fn
+    - key: agent-prevention
       handler: index.getOutstandingPrevention
     - key: resolver
       handler: index.resolverHandler

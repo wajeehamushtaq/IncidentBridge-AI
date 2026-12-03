@@ -71,6 +71,10 @@ describe('Rovo agent manifest contract', () => {
       for (const k of Object.keys(a.inputs)) expect(k.toLowerCase()).not.toMatch(/account|actor|user|role/);
   });
 
+  it('every function key fits the Forge limit (23 characters)', () => {
+    for (const f of manifest.modules.function) expect(f.key.length, f.key).toBeLessThanOrEqual(23);
+  });
+
   it('every action function exists and is exported from src/index.ts', () => {
     for (const a of actions) {
       const fn = manifest.modules.function.find((f) => f.key === a.function);
