@@ -10,6 +10,7 @@ import { MITIGATION_TYPES, type IncidentEvidence, type MitigationView } from '..
 import { card, muted, row, select } from '../styles';
 import { useResource } from '../useResource';
 import { ErrorState, Loading } from './States';
+import { UserName } from './UserName';
 
 function ProposeForm({
   incidentId,
@@ -153,12 +154,18 @@ function Proposal({ v, onChanged }: { v: MitigationView; onChanged: () => void }
       </div>
       {p.approvals.length > 0 && (
         <div style={muted}>
-          Approved by: {p.approvals.map((a) => `${a.role} (${a.accountId})`).join(', ')}
+          Approved by:{' '}
+          {p.approvals.map((a, i) => (
+            <span key={a.accountId}>
+              {i > 0 && ', '}
+              <UserName accountId={a.accountId} /> ({a.role})
+            </span>
+          ))}
         </div>
       )}
       {p.execution && (
         <div>
-          Execution by {p.execution.by}
+          Execution by <UserName accountId={p.execution.by} />
           {p.execution.outcome &&
             `: ${p.execution.outcome}${p.execution.summary ? `, ${p.execution.summary}` : ''}`}
         </div>

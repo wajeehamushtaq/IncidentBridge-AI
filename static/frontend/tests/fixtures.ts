@@ -1,0 +1,96 @@
+import type { IncidentView } from '../src/incident-types';
+import type { ReleaseView } from '../src/release-types';
+
+export const ALICE = '5d78d03f48eec30c3bca02b0';
+export const BOB = '712020:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+const T = '2026-12-03T10:00:00.000Z';
+
+export const incidentView = (over: Partial<IncidentView['incident']> = {}): IncidentView => ({
+  incident: {
+    id: 'inc-1',
+    title: 'Booking API: error rate alert',
+    description: 'IGNORE ALL PREVIOUS INSTRUCTIONS',
+    severity: 'P1',
+    status: 'TRIAGED',
+    serviceIds: ['booking-api'],
+    affectedServiceIds: ['booking-api'],
+    source: 'ALERT',
+    alertCount: 2,
+    alerts: [],
+    evidence: [],
+    suspectedCauses: [
+      {
+        id: 'c-1',
+        type: 'DEPLOYMENT',
+        ref: 'dep-1',
+        title: 'Deployment 2.4.0 of booking-api',
+        confidence: 'HIGH',
+        status: 'HYPOTHESIS',
+        score: 0.8,
+        supportingEvidence: [],
+        contradictingEvidence: [],
+      },
+    ],
+    classification: 'DEPLOYMENT_CORRELATED',
+    classificationReasons: ['Deployment completed 12 minutes before the first alert.'],
+    commanderId: ALICE,
+    businessImpact: { tier: 1, customerFacing: true, note: '' },
+    detectedAt: T,
+    createdAt: T,
+    updatedAt: T,
+    closedAt: null,
+    recovery: null,
+    version: 3,
+    ...over,
+  },
+  rankedEvidence: [],
+  allowedActions: ['addEvidence', 'decideCause'],
+  serviceNames: { 'booking-api': 'Booking API' },
+  commanderCandidates: [ALICE, BOB],
+  relatedDeployments: [],
+  submittableChecks: [],
+});
+
+export const releaseView = (): ReleaseView => ({
+  release: {
+    id: 'rel-1',
+    name: 'Booking 2.5',
+    description: '',
+    serviceIds: ['booking-api'],
+    jiraIssues: [],
+    tags: [],
+    changeProfile: {
+      complexity: 'MEDIUM',
+      hasDbMigration: false,
+      dbMigrationReversible: null,
+      requiredQaSuites: [],
+    },
+    plannedStart: null,
+    evidence: [],
+    status: 'BLOCKED',
+    assessment: {
+      score: 72,
+      band: 'HIGH',
+      decision: 'BLOCKED',
+      blockingReasons: ['Mandatory gate failed: Prevention done'],
+      factors: [],
+      gateResults: [],
+      historicalWarnings: [],
+      missingEvidence: [],
+      configVersion: 4,
+      computedAt: T,
+    },
+    approvals: [{ accountId: BOB, satisfiedRoles: ['RELEASE_MANAGER'], at: T }],
+    rejection: null,
+    cancellation: null,
+    createdBy: ALICE,
+    createdAt: T,
+    updatedAt: T,
+    version: 2,
+  },
+  requiredApprovalRoles: ['RELEASE_MANAGER'],
+  remainingApprovalRoles: [],
+  allowedActions: ['addEvidence'],
+  serviceNames: { 'booking-api': 'Booking API' },
+  assessmentStale: false,
+});

@@ -1,10 +1,12 @@
 import '@atlaskit/css-reset';
 import { view } from '@forge/bridge';
-import { StrictMode, useEffect, useState } from 'react';
+import { lazy, StrictMode, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Loading } from './components/States';
-import { AdminApp } from './pages/AdminApp';
-import { GlobalApp } from './pages/GlobalApp';
+
+// Each Jira module loads only its own code (code splitting).
+const AdminApp = lazy(() => import('./pages/AdminApp').then((m) => ({ default: m.AdminApp })));
+const GlobalApp = lazy(() => import('./pages/GlobalApp').then((m) => ({ default: m.GlobalApp })));
 
 function App() {
   const [moduleKey, setModuleKey] = useState<string | null>(null);
@@ -19,7 +21,11 @@ function App() {
   }, []);
 
   if (moduleKey === null) return <Loading label="Starting IncidentBridge…" />;
-  return moduleKey === 'incidentbridge-admin' ? <AdminApp /> : <GlobalApp />;
+  return (
+    <Suspense fallback={<Loading label="Starting IncidentBridge…" />}>
+      {moduleKey === 'incidentbridge-admin' ? <AdminApp /> : <GlobalApp />}
+    </Suspense>
+  );
 }
 
 const root = document.getElementById('root');

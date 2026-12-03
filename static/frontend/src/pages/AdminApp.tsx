@@ -10,6 +10,7 @@ import type { AuditRecord } from '../release-types';
 import { card, muted, row, table, td, th } from '../styles';
 import { useResource } from '../useResource';
 import { ConfigurationAdmin } from './Admin';
+import { UserName } from '../components/UserName';
 
 interface Proposal {
   id: string;
@@ -222,7 +223,9 @@ function Audit() {
                   <code>{a.action}</code>
                   {a.reasons.length > 0 && <div style={muted}>{a.reasons.join(' · ').slice(0, 160)}</div>}
                 </td>
-                <td style={td}>{a.actor.accountId ?? a.actor.type}</td>
+                <td style={td}>
+                  {a.actor.accountId ? <UserName accountId={a.actor.accountId} /> : a.actor.type}
+                </td>
                 <td style={td}>
                   <Lozenge
                     appearance={

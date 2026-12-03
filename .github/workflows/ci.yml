@@ -35,6 +35,8 @@ jobs:
         run: npm run test:coverage
       - name: Frontend typecheck
         run: npm run frontend:typecheck
+      - name: Frontend UI and accessibility tests
+        run: npm run frontend:test
       - name: Frontend build
         run: npm run frontend:build
 

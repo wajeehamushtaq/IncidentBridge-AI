@@ -1,10 +1,13 @@
-import { useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useState, type CSSProperties } from 'react';
+import { Loading } from '../components/States';
 import { Home } from './Home';
-import { IncidentDetail } from './IncidentDetail';
 import { IncidentList } from './IncidentList';
-import { ReleaseCreate } from './ReleaseCreate';
-import { ReleaseDetail } from './ReleaseDetail';
 import { ReleaseList } from './ReleaseList';
+
+// Detail and form pages load on first use.
+const IncidentDetail = lazy(() => import('./IncidentDetail').then((m) => ({ default: m.IncidentDetail })));
+const ReleaseCreate = lazy(() => import('./ReleaseCreate').then((m) => ({ default: m.ReleaseCreate })));
+const ReleaseDetail = lazy(() => import('./ReleaseDetail').then((m) => ({ default: m.ReleaseDetail })));
 
 type Route =
   | { page: 'overview' }
@@ -66,26 +69,28 @@ export function GlobalApp() {
         ))}
       </nav>
 
-      {route.page === 'overview' && <Home />}
-      {route.page === 'releases' && (
-        <ReleaseList
-          onOpen={(id) => setRoute({ page: 'release', id })}
-          onCreate={() => setRoute({ page: 'newRelease' })}
-        />
-      )}
-      {route.page === 'newRelease' && (
-        <ReleaseCreate
-          onCreated={(id) => setRoute({ page: 'release', id })}
-          onCancel={() => setRoute({ page: 'releases' })}
-        />
-      )}
-      {route.page === 'release' && (
-        <ReleaseDetail releaseId={route.id} onBack={() => setRoute({ page: 'releases' })} />
-      )}
-      {route.page === 'incidents' && <IncidentList onOpen={(id) => setRoute({ page: 'incident', id })} />}
-      {route.page === 'incident' && (
-        <IncidentDetail incidentId={route.id} onBack={() => setRoute({ page: 'incidents' })} />
-      )}
+      <Suspense fallback={<Loading label="Loading…" />}>
+        {route.page === 'overview' && <Home />}
+        {route.page === 'releases' && (
+          <ReleaseList
+            onOpen={(id) => setRoute({ page: 'release', id })}
+            onCreate={() => setRoute({ page: 'newRelease' })}
+          />
+        )}
+        {route.page === 'newRelease' && (
+          <ReleaseCreate
+            onCreated={(id) => setRoute({ page: 'release', id })}
+            onCancel={() => setRoute({ page: 'releases' })}
+          />
+        )}
+        {route.page === 'release' && (
+          <ReleaseDetail releaseId={route.id} onBack={() => setRoute({ page: 'releases' })} />
+        )}
+        {route.page === 'incidents' && <IncidentList onOpen={(id) => setRoute({ page: 'incident', id })} />}
+        {route.page === 'incident' && (
+          <IncidentDetail incidentId={route.id} onBack={() => setRoute({ page: 'incidents' })} />
+        )}
+      </Suspense>
     </main>
   );
 }

@@ -18,7 +18,8 @@
     "frontend:install": "npm --prefix static/frontend install",
     "frontend:build": "npm --prefix static/frontend run build",
     "frontend:typecheck": "npm --prefix static/frontend run typecheck",
-    "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run frontend:typecheck && npm run frontend:build"
+    "frontend:test": "npm --prefix static/frontend test",
+    "verify": "npm run typecheck && npm run lint && npm run test:coverage && npm run frontend:typecheck && npm run frontend:test && npm run frontend:build"
   },
   "dependencies": {
     "@forge/api": "^8.5.1",

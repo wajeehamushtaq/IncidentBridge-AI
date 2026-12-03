@@ -19,6 +19,7 @@ import {
 import { card, grid2, linkButton, muted, row, select, table, td, th } from '../styles';
 import type { DeploymentRecord } from '../incident-types';
 import { useResource } from '../useResource';
+import { UserName } from '../components/UserName';
 
 const yesNo = (v: boolean | null) => (v === null ? 'Not declared' : v ? 'Yes' : 'No');
 
@@ -399,7 +400,7 @@ export function ReleaseDetail({ releaseId, onBack }: { releaseId: string; onBack
             <ul>
               {r.approvals.map((a) => (
                 <li key={a.accountId}>
-                  {a.satisfiedRoles.join(', ')} approved{' '}
+                  <UserName accountId={a.accountId} /> approved as {a.satisfiedRoles.join(', ')}{' '}
                   <span style={muted}>{new Date(a.at).toLocaleString()}</span>
                 </li>
               ))}

@@ -18,6 +18,7 @@ import type { AuditRecord } from '../release-types';
 import { card, grid2, linkButton, muted, row, select } from '../styles';
 import { useResource } from '../useResource';
 import { SeverityBadge } from './IncidentList';
+import { UserName, useUserNames } from '../components/UserName';
 
 function EvidenceForm({ view, onDone }: { view: IncidentView; onDone: (v: IncidentView) => void }) {
   const [kind, setKind] = useState('MANUAL_NOTE');
@@ -127,7 +128,8 @@ function Timeline({ incidentId, version }: { incidentId: string; version: number
           </Lozenge>{' '}
           <code>{a.action}</code>{' '}
           <span style={muted}>
-            {a.actor.type} · {new Date(a.at).toLocaleString()}
+            {a.actor.accountId ? <UserName accountId={a.actor.accountId} /> : a.actor.type} ·{' '}
+            {new Date(a.at).toLocaleString()}
           </span>
           {a.reasons.length > 0 && <div style={muted}>{a.reasons.join(' · ')}</div>}
         </li>
@@ -145,6 +147,7 @@ export function IncidentDetail({ incidentId, onBack }: { incidentId: string; onB
   const [commander, setCommander] = useState('');
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
+  const nameOf = useUserNames(view?.commanderCandidates ?? []);
 
   useEffect(() => {
     if (state.status === 'ready') {
@@ -233,7 +236,14 @@ export function IncidentDetail({ incidentId, onBack }: { incidentId: string; onB
                 ? 'customer-facing'
                 : 'internal'}
           </p>
-          <p>Commander: {inc.commanderId ?? <span style={muted}>not assigned</span>}</p>
+          <p>
+            Commander:{' '}
+            {inc.commanderId ? (
+              <UserName accountId={inc.commanderId} />
+            ) : (
+              <span style={muted}>not assigned</span>
+            )}
+          </p>
         </section>
 
         <section style={card} aria-labelledby="actions-h">
@@ -267,7 +277,7 @@ export function IncidentDetail({ incidentId, onBack }: { incidentId: string; onB
                     )}
                     {view.commanderCandidates.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {nameOf(c)}
                       </option>
                     ))}
                   </select>
