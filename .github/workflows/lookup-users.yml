@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       queries:
-        description: Comma-separated emails or names to search for
+        description: Comma-separated emails or names to search for, or * to list all human users
         required: true
 
 permissions:
@@ -24,6 +24,13 @@ jobs:
     steps:
       - name: Search users
         run: |
+          if [ "$QUERIES" = "*" ]; then
+            curl -sf -u "$FORGE_EMAIL:$FORGE_API_TOKEN" -H "Accept: application/json" \
+              "https://$FORGE_SITE/rest/api/3/users/search?maxResults=200" \
+              | jq -r '.[] | select(.accountType=="atlassian") | "\(.accountId)\t\(.displayName)\tactive=\(.active)"' \
+              || echo "lookup failed"
+            exit 0
+          fi
           IFS=',' read -ra QS <<< "$QUERIES"
           for q in "${QS[@]}"; do
             q="$(echo "$q" | xargs)"
