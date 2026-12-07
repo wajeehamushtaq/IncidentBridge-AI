@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-03. **Current phase:** 7 (Hardening). 474 backend tests and 12 UI/accessibility tests.
+**Last updated:** 2026-12-07. **Current phase:** 7 (Hardening). 474 backend tests and 12 UI/accessibility tests.
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -9,12 +9,12 @@
 |---|---|---|
 | 0 Specifications | Nov 26–27 | ☑ Done (commit `docs: Phase 0 …`) |
 | 1 Foundation | Nov 28–30 | ☑ Verified on site 2026-12-01: 9/9 storage self-test checks pass, configuration v1 activated, identity and roles resolved, Rovo **enabled** |
-| 2 ReleaseGuard | Dec 1–4 | ◐ Deployed. Release flow verified by 181 automated tests; end-to-end Scenario 1 on the site still to be walked through with multiple test users |
+| 2 ReleaseGuard | Dec 1–4 | ☑ Verified on site 2026-12-07 with three real users. A DB-migration release was BLOCKED by the mandatory load-test gate despite its MEDIUM score. Once the load-test evidence was added and the approval policy changed in configuration (MEDIUM requires RELEASE_MANAGER + ENG_MANAGER), the creator had no approve option and two distinct approvers took it to APPROVED, with audit entries under their names |
 | 3 Incident Intelligence | Dec 5–8 | ☑ Verified on site 2026-12-01: signed ingestion live; Scenarios 2, 3, 4 and 6 run through the real web trigger; bad signature returns 401 and replay returns 401. Two site-only bugs found and fixed (legacy config defaults, empty-string attribute) |
 | 4 Orchestration + Mitigation | Dec 9–12 | ☑ Verified on site 2026-12-01: triage of a simulated P1 created 5 real Jira issues (NEX-1..5) as the app, with dependency link and cross-team blocker; audit shows tasks.update per issue. Mitigation approval flow needs multiple test users (pending walkthrough) |
 | 5 Recovery, Audit, Learning | Dec 13–15 | ◐ Deployed. On the site: recovery to restoration, postmortem published, prevention Jira task created, proposal activated, next release BLOCKED by recurrence with the real incident linked. Lost-update bug found and fixed (337 tests) |
 | 6 Rovo | Dec 16–17 | ☑ Verified on site 2026-12-03: agent "Reliability Commander" answers in Rovo chat from live data, refuses to approve, ignores injected instructions. 5/16 eval cases passed (owner-reported); full run pending |
-| 7 Hardening | Dec 18–19 | ◐ Display names (verified on site 2026-12-03), code splitting, UI and accessibility tests, resolver authorization sweep and security review (SR-1 fixed). Pending: full eval run with transcripts, multi-user walkthrough |
+| 7 Hardening | Dec 18–19 | ◐ Display names (verified on site 2026-12-03), code splitting, UI and accessibility tests, resolver authorization sweep and security review (SR-1 fixed), multi-user release approval walkthrough (2026-12-07). Pending: full eval run with transcripts; optional mitigation approval walkthrough |
 | 8 Submission | Dec 20–21 | ☐ |
 
 ## Feature status
@@ -110,3 +110,5 @@ Legend:
 - The admin configuration editor is raw JSON in Phase 1. Forms are planned.
 - The initial frontend chunk is 634 KB minified (186 KB gzip), mostly React and Atlaskit. Pages load on demand.
 - Outbox events are pushed after commit. Until the reconciler exists (Phase 4), a failed push leaves the event in the outbox undelivered. Phase 1 has no side-effecting consumers, so nothing is lost functionally.
+
+- 2026-12-07: Test users "Release Manager" (RELEASE_MANAGER) and "QA Tester" (QA, ENG_MANAGER, INCIDENT_COMMANDER) were added on the dev site. The site's approval policy now requires RELEASE_MANAGER + ENG_MANAGER for MEDIUM releases (the template default is RELEASE_MANAGER only).
