@@ -84,6 +84,11 @@ define('config.loadTemplate', async (_input, actor) => {
   return { draft: createNexaWorkTemplate({ adminAccountId: actor.accountId }) };
 });
 define('demo.seedHistory', (_i, actor, svc) => svc.demo.seedHistory(actor));
+define('demo.runScenario', (i, actor, svc) => svc.demo.runScenario(actor, i.scenario));
+define('config.getRoles', (_i, actor, svc) => svc.config.getRoles(actor));
+define('config.setRoles', (i, actor, svc) =>
+  svc.config.setRoleAssignments(actor, i.assignments, i.expectedVersion),
+);
 
 // ---------- ReleaseGuard ----------
 define('release.formOptions', (_i, actor, svc) => svc.releases.formOptions(actor));

@@ -17,6 +17,13 @@ export const bridge = {
     return h(payload);
   }),
   requestJira: vi.fn(async (path: string) => {
+    if (path.includes('/user/search')) {
+      const q = (new URL(path, 'https://x').searchParams.get('query') ?? '').toLowerCase();
+      const list = [...users]
+        .filter(([, name]) => name.toLowerCase().includes(q))
+        .map(([accountId, displayName]) => ({ accountId, displayName, accountType: 'atlassian' }));
+      return { ok: true, json: async () => list };
+    }
     const ids = [...new URL(path, 'https://x').searchParams.getAll('accountId')];
     const values = ids
       .filter((id) => users.has(id))

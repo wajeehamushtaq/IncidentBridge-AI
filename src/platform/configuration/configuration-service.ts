@@ -4,7 +4,7 @@
  */
 import { createAuditRecord, type AuditInput, type AuditRecord } from '../audit/audit-record';
 import { assertAuthorized, authorize, type Action } from '../authorization/authorize';
-import type { ActorContext } from '../authorization/roles';
+import { ROLES, type ActorContext, type Role } from '../authorization/roles';
 import { createEvent } from '../events/registry';
 import type {
   Clock,
@@ -163,6 +163,59 @@ export class ConfigurationService {
     const result = await this.activateValidated(actor, stored.draft, expectedVersion, 'config.activate');
     await this.deps.kv.delete(DRAFT_KEY);
     return result;
+  }
+
+  /** Role assignments of the active configuration (admin view for the roles form). */
+  async getRoles(actor: ActorContext): Promise<{
+    version: number;
+    assignments: { accountId: string; roles: Role[] }[];
+    roles: readonly Role[];
+  }> {
+    await this.authorizeOrAudit(actor, 'config.read');
+    const active = await this.getActive();
+    return {
+      version: active?.version ?? 0,
+      assignments: (active?.config.roleAssignments ?? []).map((a) => ({
+        accountId: a.accountId,
+        roles: [...a.roles],
+      })),
+      roles: ROLES,
+    };
+  }
+
+  /**
+   * Replaces only the role assignments and activates the result as a new configuration version
+   * (same validation, optimistic concurrency, audit and event as any activation).
+   * Duplicate accounts are merged; accounts without roles are removed.
+   * Lockout protection: the caller cannot remove their own ADMIN role.
+   */
+  async setRoleAssignments(
+    actor: ActorContext,
+    assignments: { accountId: string; roles: Role[] }[],
+    expectedVersion: number,
+  ): Promise<{ version: number }> {
+    await this.authorizeOrAudit(actor, 'config.activate');
+    const active = await this.getActive();
+    if (!active) throw new AppError('PRECONDITION_FAILED', 'Activate a configuration first.');
+    const merged = new Map<string, Role[]>();
+    for (const a of assignments) {
+      const prev = merged.get(a.accountId) ?? [];
+      merged.set(a.accountId, [...prev, ...a.roles.filter((r) => !prev.includes(r))]);
+    }
+    const next = [...merged]
+      .filter(([, roles]) => roles.length > 0)
+      .map(([accountId, roles]) => ({ accountId, roles }));
+    if (!next.some((a) => a.accountId === actor.accountId && a.roles.includes('ADMIN'))) {
+      throw new AppError('VALIDATION_ERROR', 'You cannot remove your own ADMIN role.', [
+        'Ask another administrator to change your roles.',
+      ]);
+    }
+    return this.activateDerived(
+      actor,
+      { ...active.config, roleAssignments: next },
+      expectedVersion,
+      'config.setRoles',
+    );
   }
 
   /**

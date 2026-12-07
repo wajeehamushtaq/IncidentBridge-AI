@@ -10,6 +10,8 @@ import type { AuditRecord } from '../release-types';
 import { card, muted, row, table, td, th } from '../styles';
 import { useResource } from '../useResource';
 import { ConfigurationAdmin } from './Admin';
+import { DemoScenarios } from './DemoScenarios';
+import { RolesAdmin } from './RolesAdmin';
 import { UserName } from '../components/UserName';
 
 interface Proposal {
@@ -260,7 +262,7 @@ function Audit() {
 }
 
 export function AdminApp() {
-  const [section, setSection] = useState<'config' | 'proposals' | 'audit'>('config');
+  const [section, setSection] = useState<'config' | 'roles' | 'demo' | 'proposals' | 'audit'>('config');
   return (
     <main style={{ padding: 24, maxWidth: 1100, display: 'grid', gap: 16 }}>
       <nav
@@ -270,6 +272,8 @@ export function AdminApp() {
         {(
           [
             ['config', 'Configuration'],
+            ['roles', 'Roles'],
+            ['demo', 'Demo scenarios'],
             ['proposals', 'Policy proposals'],
             ['audit', 'Audit trail'],
           ] as const
@@ -286,6 +290,8 @@ export function AdminApp() {
         ))}
       </nav>
       {section === 'config' && <ConfigurationAdmin />}
+      {section === 'roles' && <RolesAdmin />}
+      {section === 'demo' && <DemoScenarios />}
       {section === 'proposals' && <Proposals />}
       {section === 'audit' && <Audit />}
     </main>

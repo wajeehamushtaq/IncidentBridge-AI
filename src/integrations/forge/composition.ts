@@ -70,7 +70,7 @@ export function createAppServices() {
   const mitigations = new MitigationService({ runner, store, query, config, clock, ids });
   const ingest = createIngestionRouter(incidents, mitigations, releases);
   const audit = new AuditService({ query });
-  const demo = new DemoService({ runner, kv, config });
+  const demo = new DemoService({ runner, kv, config, ingest, clock, ids });
   return {
     store,
     kv,
