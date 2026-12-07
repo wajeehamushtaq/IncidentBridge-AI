@@ -50,3 +50,12 @@
 
 ## Definition of Done
 Common DoD.
+
+## Phase 8 implementation decisions
+- **Roles tab:** `config.getRoles` / `config.setRoles`.
+  - Saving replaces **only** `roleAssignments` and activates a new configuration version through the same path as any activation: validation, optimistic concurrency, audit `config.setRoles`, event `PolicyActivated`.
+  - Requires `config.activate`, which means ADMIN and Jira admin.
+  - Duplicate accounts are merged, and accounts without roles are removed.
+  - **Lockout protection:** the caller can't remove their own ADMIN role.
+  - People are found with Jira user search, run as the signed-in user.
+- **Status:** Implemented (local), deployed to development.

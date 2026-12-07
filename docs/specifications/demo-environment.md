@@ -27,3 +27,12 @@ All data is synthetic. NexaWork is a fictional company.
 
 ## Scenarios
 The scenario descriptions are in PRD §7. Each scenario gets a script in `docs/hackathon/demo-guide.md` (Phase 8).
+
+## Phase 8 implementation decisions
+- **In-app demo scenarios:** `demo.runScenario` offers five scenarios: deployment regression, infrastructure failure, insufficient evidence, alert storm and prompt injection.
+  - Each run builds **new** SIMULATOR events (`src/platform/demo/scenarios.ts`), validates them with the ingestion schema, and sends them through the **same ingestion router** as the signed web trigger.
+  - Judges can therefore test incidents without the signing secret or any command-line tool.
+  - Only admins can run scenarios, and only in demo mode. Each run is audited as `demo.runScenario`.
+  - Everything downstream (severity, correlation, tasks, approvals) comes from the active configuration.
+- `scripts/simulate.mts` stays the signed, external variant and mirrors the same scenarios.
+- **Status:** Implemented (local), deployed to development. The scenarios are labelled **Simulated** in the UI.

@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-07. **Current phase:** 7 (Hardening). 474 backend tests and 12 UI/accessibility tests.
+**Last updated:** 2026-12-07. **Current phase:** 8 (Submission). 490 backend tests and 16 UI/accessibility tests.
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -15,7 +15,7 @@
 | 5 Recovery, Audit, Learning | Dec 13–15 | ◐ Deployed. On the site: recovery to restoration, postmortem published, prevention Jira task created, proposal activated, next release BLOCKED by recurrence with the real incident linked. Lost-update bug found and fixed (337 tests) |
 | 6 Rovo | Dec 16–17 | ☑ Verified on site 2026-12-03: agent "Reliability Commander" answers in Rovo chat from live data, refuses to approve, ignores injected instructions. 5/16 eval cases passed (owner-reported); full run pending |
 | 7 Hardening | Dec 18–19 | ◐ Display names (verified on site 2026-12-03), code splitting, UI and accessibility tests, resolver authorization sweep and security review (SR-1 fixed), multi-user release approval walkthrough (2026-12-07). Pending: full eval run with transcripts; optional mitigation approval walkthrough |
-| 8 Submission | Dec 20–21 | ☐ |
+| 8 Submission | Dec 20–21 | ◐ Judge experience: Roles tab and in-app demo scenarios (deployed to development). Judge guide, Devpost text and video script drafted in `docs/submission/`. Pending: production deploy and installation link (needs owner approval), video, AI eval run, submission |
 
 ## Feature status
 Legend:
@@ -49,7 +49,8 @@ Legend:
 | IncidentMemory: postmortem generation and publish, history feeding release risk, prevention Jira tasks, policy proposals with admin activation, similarity and recurrence | Implemented (local) |
 | Signed QaResult ingestion (CI pipelines) for incidents and releases | Implemented (local) |
 | Rovo agent "Reliability Commander": 8 GET actions with UI-equal authorization, context-only identity, untrusted-text marking, size cap; Ask buttons via `rovo.open` | Implemented (verified in Rovo chat) |
-| Admin forms (instead of JSON) | Planned |
+| Admin roles form (Roles tab) and in-app demo scenarios (**Simulated** events through the real ingestion pipeline) | Implemented (local), deployed to development |
+| Forms for the rest of the configuration (instead of JSON) | Planned |
 | Monitoring/CI/QA sources | Planned as **Simulated** (signed simulator, Phase 3) |
 | Outbox redelivery (scheduled reconciler) | Planned (Phase 4, backlog C-3) |
 | Confluence publishing | Deferred (stretch) |
