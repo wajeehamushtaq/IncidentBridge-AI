@@ -1,3 +1,7 @@
 # Synthetic AWS-style key fixture in a redaction unit test (not a real credential).
 # The literal was removed in a later commit; this entry covers the historical commit only.
 14ae3461ec0d73aece3218a2c869133fb286b9d2:tests/unit/shared/text.test.ts:aws-access-token:11
+
+# Synthetic Stripe-style fixture in a Teamwork Graph parser test (not a real credential).
+# Replaced by a non-secret value in the next commit; this entry covers the historical commit only.
+adb121450dba4d5e2da9df03bcc76529cda82d21:tests/unit/modules/context/graph.test.ts:stripe-access-token:321

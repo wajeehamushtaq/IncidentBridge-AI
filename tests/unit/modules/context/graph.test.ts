@@ -318,7 +318,7 @@ describe('Teamwork Graph response parsing', () => {
           {
             node: {
               id: 'pr-1',
-              title: 'Fix token sk_live_1234567890abcdef',
+              title: 'Fix token: abc123-not-a-real-secret',
               url: 'https://bitbucket.org/x/pr/1',
             },
           },
@@ -331,6 +331,7 @@ describe('Teamwork Graph response parsing', () => {
     });
     expect(r.pullRequests).toHaveLength(2);
     expect(r.pullRequests[0]?.url).toBe('https://bitbucket.org/x/pr/1');
+    expect(r.pullRequests[0]?.title).toBe('Fix [REDACTED]'); // secret-like text is redacted before display
     expect(r.pullRequests[1]).toEqual({ id: 'pr-2', title: 'Pull request' });
     expect(r.deployments).toEqual([{ id: 'd-1', name: 'prod #7' }]);
     expect(parseLinkedWork('NEX-2', undefined)).toEqual({
