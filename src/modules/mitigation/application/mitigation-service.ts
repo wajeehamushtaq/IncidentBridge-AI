@@ -301,15 +301,7 @@ export class MitigationService {
       mitigationId,
       expectedVersion,
       async (p, incident, active) =>
-        this.applyExecutionResult(
-          p,
-          incident,
-          actor.accountId,
-          'USER',
-          outcome,
-          summary,
-          active.config.recoveryRequirements,
-        ),
+        this.applyExecutionResult(p, incident, actor.accountId, 'USER', outcome, summary, active),
     );
   }
 
@@ -342,7 +334,7 @@ export class MitigationService {
           'SIMULATOR',
           e.outcome,
           e.summary,
-          active.config.recoveryRequirements,
+          active,
         );
         const saved = { ...out.proposal, version: rec.version + 1 };
         return { result: null, writes: [this.write(saved, rec.version), ...out.writes], events: out.events };
@@ -403,7 +395,7 @@ export class MitigationService {
     source: IncidentEvidence['source'],
     outcome: 'SUCCESS' | 'FAILURE',
     summary: string,
-    requirements: ActiveConfiguration['config']['recoveryRequirements'],
+    active: ActiveConfiguration,
   ): Promise<{ proposal: MitigationProposal; writes: EntityWrite[]; events: NewEvt[] }> {
     const now = this.deps.clock.now();
     const clean = sanitizeText(summary, 1000);
@@ -425,10 +417,12 @@ export class MitigationService {
     if (moved.ok && inc.status === 'VERIFYING') {
       // RecoveryGuard: a successful mitigation starts a verification round (MITIGATION_EXECUTED passes automatically).
       inc = incidentDomain.enterVerification(inc, {
-        requirements: requirements[incident.severity],
+        requirements: active.config.recoveryRequirements[incident.severity],
         verifiedMitigation: { id: p.id, completedAt: now.toISOString() },
         noMitigationReason: null,
         now,
+        policies: active.config.recoveryPolicies,
+        configVersion: active.version,
       });
     }
     inc = { ...inc, version: incident.version + 1 };

@@ -16,6 +16,14 @@ const STATUS: Record<string, Appearance> = {
   CANCELLED: 'default',
   FAILED: 'removed',
   ROLLED_BACK: 'moved',
+  // Incident lifecycle (VERIFYING = monitoring recovery, RESTORED = resolved by the IC)
+  DETECTED: 'removed',
+  TRIAGED: 'moved',
+  INVESTIGATING: 'moved',
+  MITIGATING: 'inprogress',
+  VERIFYING: 'inprogress',
+  RESTORED: 'success',
+  CLOSED: 'default',
 };
 
 const BAND: Record<Band, Appearance> = {

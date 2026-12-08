@@ -78,6 +78,7 @@ export function createDefaultConfiguration(input: {
       P3: ['MONITORING_HEALTHY'],
       P4: ['MONITORING_HEALTHY'],
     },
+    recoveryPolicies: [],
     postmortemRequiredFor: ['P1', 'P2'],
     severityRules: [
       { when: { signals: ['error_rate', 'availability'], maxTier: 1, customerFacing: true }, severity: 'P1' },

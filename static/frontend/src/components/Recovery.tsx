@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { call, type ErrorDetail } from '../api';
 import type { IncidentView } from '../incident-types';
 import { card, muted, row } from '../styles';
+import { RecoveryMonitorPanel } from './RecoveryMonitor';
 import { ErrorState } from './States';
 
 const LABEL: Record<string, string> = {
@@ -75,13 +76,24 @@ export function Recovery({ view, onChanged }: { view: IncidentView; onChanged: (
           </p>
         </SectionMessage>
       )}
+      {inc.status === 'INVESTIGATING' &&
+        inc.recoveryHistory?.at(-1)?.outcome === 'REGRESSED_AFTER_RESTORE' && (
+          <SectionMessage appearance="error" title="Reopened automatically: regression after restoration">
+            <p>{inc.recoveryHistory.at(-1)?.reasons.join(' ')}</p>
+          </SectionMessage>
+        )}
+      {rec && <RecoveryMonitorPanel view={view} onChanged={onChanged} />}
       {rec && (
         <ul style={{ display: 'grid', gap: 8, paddingLeft: 0, listStyle: 'none' }}>
           {rec.checks.map((c) => (
             <li key={c.id} style={{ display: 'grid', gap: 4 }}>
               <div style={row}>
                 <Lozenge appearance={APPEARANCE[c.status]}>{c.status.replace('_', ' ')}</Lozenge>
-                <strong>{LABEL[c.requirement] ?? c.requirement}</strong>
+                <strong>
+                  {c.requirement === 'MONITORING_HEALTHY' && rec.monitor
+                    ? 'Monitoring healthy (decided by the recovery policy)'
+                    : (LABEL[c.requirement] ?? c.requirement)}
+                </strong>
                 {c.serviceId && <span>{view.serviceNames[c.serviceId] ?? c.serviceId}</span>}
               </div>
               {(c.verifiedBy || c.note) && (
@@ -174,6 +186,20 @@ export function Recovery({ view, onChanged }: { view: IncidentView; onChanged: (
             )}
           </div>
         </div>
+      )}
+      {(inc.recoveryHistory?.length ?? 0) > 0 && (
+        <details>
+          <summary>Verification history ({inc.recoveryHistory?.length} concluded rounds)</summary>
+          <ul>
+            {inc.recoveryHistory?.map((h) => (
+              <li key={`${h.round}-${h.at}-${h.outcome}`}>
+                Round {h.round}: {h.outcome.replace(/_/g, ' ').toLowerCase()}
+                {h.monitorStatus && ` (monitor ${h.monitorStatus.replace('_', ' ')})`} at{' '}
+                {new Date(h.at).toLocaleString()}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       <p style={muted}>
         Restored, closed and prevention-complete are tracked separately. Closing a P1/P2 requires a published

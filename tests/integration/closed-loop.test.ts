@@ -74,6 +74,9 @@ beforeEach(async () => {
     { accountId: VIEWER, roles: ['VIEWER'] },
   );
   cfg.services = cfg.services.map((s) => (s.id === 'booking-api' ? { ...s, ownerAccountIds: [DEV] } : s));
+  // These tests cover the signal/person-based MONITORING_HEALTHY path, which applies when no recovery policy is
+  // configured. The policy-driven path is covered in tests/e2e/recovery-verification.test.ts.
+  cfg.recoveryPolicies = [];
   const admin = await actor(ADMIN);
   await configSvc.saveDraft(admin, cfg);
   await configSvc.activate(admin, 0);

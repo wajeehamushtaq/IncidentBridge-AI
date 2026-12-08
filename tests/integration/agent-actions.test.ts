@@ -13,6 +13,7 @@ import {
   RecordingPublisher,
   SequentialIds,
 } from '../../src/integrations/memory';
+import { ContextService } from '../../src/modules/context/application/context-service';
 import { IncidentService } from '../../src/modules/incident/application/incident-service';
 import { LearningService } from '../../src/modules/learning/application/learning-service';
 import { MitigationService } from '../../src/modules/mitigation/application/mitigation-service';
@@ -84,7 +85,17 @@ beforeEach(async () => {
     clock,
     ids,
   });
-  svc = { incidents, orchestration, mitigations, learning, releases, config, identity };
+  const context = new ContextService({
+    incidents,
+    orchestration,
+    mitigations,
+    learning,
+    store,
+    query: store,
+    config,
+    clock,
+  });
+  svc = { incidents, orchestration, mitigations, learning, releases, config, identity, context };
 });
 
 async function declareInjected() {

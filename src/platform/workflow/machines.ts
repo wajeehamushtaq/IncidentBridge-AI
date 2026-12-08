@@ -80,7 +80,9 @@ export type IncidentCommand =
   | 'verificationFailed'
   | 'close'
   | 'reopen'
-  | 'dismissAsFalsePositive';
+  | 'dismissAsFalsePositive'
+  /** Demo reset only: closes an incident created by a simulated scenario run (guarded in IncidentService). */
+  | 'archiveSimulated';
 
 export const incidentMachine = defineMachine<IncidentState, IncidentCommand>({
   name: 'Incident',
@@ -100,6 +102,11 @@ export const incidentMachine = defineMachine<IncidentState, IncidentCommand>({
     { command: 'close', from: ['RESTORED'], to: 'CLOSED' },
     { command: 'reopen', from: ['RESTORED', 'CLOSED'], to: 'INVESTIGATING' },
     { command: 'dismissAsFalsePositive', from: ['DETECTED'], to: 'CLOSED' },
+    {
+      command: 'archiveSimulated',
+      from: ['DETECTED', 'TRIAGED', 'INVESTIGATING', 'MITIGATING', 'VERIFYING', 'RESTORED'],
+      to: 'CLOSED',
+    },
   ],
 });
 

@@ -36,10 +36,30 @@ import type { Release } from '../../release/domain/types';
 import { RELEASE_ENTITY, toReleaseRecord } from '../../release/application/release-service';
 import { correlate } from '../domain/correlation';
 import { dedupKey } from '../domain/dedup';
+import { DEMO_INCIDENT_KEY } from '../../../platform/demo/keys';
 import * as domain from '../domain/incident';
 import { rankEvidence, type RankedEvidence } from '../domain/ranking';
 import { affectedServices, dependenciesOf, mapSeverity } from '../domain/severity';
-import type { DeploymentRecord, Incident, IncidentEvidence } from '../domain/types';
+import type { DeploymentChanges, DeploymentRecord, Incident, IncidentEvidence } from '../domain/types';
+
+/** Pipeline-supplied change text is untrusted: sanitized (secrets redacted, bounded) before storage. */
+function sanitizeChanges(c: NonNullable<DeploymentIngestEvent['data']['changes']>): DeploymentChanges {
+  return {
+    pullRequests: c.pullRequests.map((p) => ({
+      id: p.id,
+      title: sanitizeText(p.title, 200),
+      ...(p.url ? { url: p.url } : {}),
+      ...(p.author ? { author: sanitizeText(p.author, 100) } : {}),
+      ...(p.repository ? { repository: p.repository } : {}),
+    })),
+    commits: c.commits.map((x) => ({ sha: x.sha, message: sanitizeText(x.message, 200) })),
+    migrations: c.migrations.map((m) => ({
+      id: m.id,
+      description: sanitizeText(m.description, 300),
+      reversible: m.reversible,
+    })),
+  };
+}
 
 export const INCIDENT_ENTITY = 'incidents';
 /** Postmortems are owned by Continuous Learning; closing an incident checks the publication status. */
@@ -80,7 +100,8 @@ export type IncidentAction =
   | 'skipMitigation'
   | 'confirmRestoration'
   | 'close'
-  | 'reopen';
+  | 'reopen'
+  | 'collectTelemetry';
 
 export interface IncidentView {
   incident: Incident;
@@ -387,6 +408,7 @@ export class IncidentService {
         sanitizeText(reason, 1000),
         active.config.recoveryRequirements[incident.severity],
         this.deps.clock.now(),
+        { policies: active.config.recoveryPolicies, configVersion: active.version },
       );
       return { incident: next, events: [this.verificationStartedEvent(next)] };
     });
@@ -403,6 +425,7 @@ export class IncidentService {
       const checkDef = incident.recovery?.checks.find((c) => c.id === input.checkId);
       if (!checkDef) throw new AppError('VALIDATION_ERROR', `Unknown recovery check '${input.checkId}'.`);
       this.assertMaySubmitRecovery(actor, checkDef.requirement, checkDef.serviceId, active);
+      domain.assertManualMonitoringAllowed(incident, input.checkId, input.outcome);
       const now = this.deps.clock.now();
       const evidence: IncidentEvidence = {
         id: this.deps.ids.next(),
@@ -457,6 +480,41 @@ export class IncidentService {
         ],
       };
     });
+  }
+
+  /**
+   * Demo reset: closes an incident created by an in-app simulated scenario run. Guards: ADMIN (permission table),
+   * demo mode on, and the run marker written by DemoService.runScenario. Real incidents can never be archived.
+   */
+  async archiveSimulated(actor: ActorContext, incidentId: string) {
+    const current = await this.load(incidentId);
+    return this.command(
+      actor,
+      'incident.archiveSimulated',
+      incidentId,
+      current.version,
+      async (incident, active) => {
+        if (!active.config.organization.demoMode) {
+          throw new AppError('FORBIDDEN', 'Simulated incidents can only be archived in demo mode.');
+        }
+        if (!(await this.deps.kv.get(DEMO_INCIDENT_KEY(incident.id)))) {
+          throw new AppError(
+            'FORBIDDEN',
+            'Only incidents created by a simulated demo scenario can be archived.',
+          );
+        }
+        const next = domain.archiveSimulated(incident, actor.accountId, this.deps.clock.now());
+        return {
+          incident: next,
+          events: [
+            evt('IncidentClosed@1', 'Incident', next.id, next.version + 1, {
+              ...ref(next),
+              reason: 'Demo reset: simulated scenario incident archived (not restored).',
+            }),
+          ],
+        };
+      },
+    );
   }
 
   async close(actor: ActorContext, incidentId: string, v: number) {
@@ -857,6 +915,10 @@ export class IncidentService {
       completedAt: d.phase === 'COMPLETED' ? event.occurredAt : (prev?.payload.completedAt ?? null),
       unapproved,
       source: 'SIMULATOR',
+      environment: d.environment ?? prev?.payload.environment ?? 'production',
+      ...((d.changes ?? prev?.payload.changes)
+        ? { changes: d.changes ? sanitizeChanges(d.changes) : (prev?.payload.changes as DeploymentChanges) }
+        : {}),
     };
     const nextRelease = release ? applyDeploymentPhase(release, d.phase, now) : null;
     const writes: EntityWrite[] = [
@@ -969,8 +1031,10 @@ export class IncidentService {
       const recoveryEvents: NewEvt[] = [];
       // RecoveryGuard: a health signal for an observed service counts toward MONITORING_HEALTHY while verifying.
       const monitoring = next.recovery?.checks.find((c) => c.requirement === 'MONITORING_HEALTHY');
+      // With a recovery policy, health signals become metric samples instead (Recovery Verification Engine).
       if (
         e.health !== undefined &&
+        !next.recovery?.monitor &&
         next.status === 'VERIFYING' &&
         monitoring?.status === 'MISSING' &&
         next.serviceIds.includes(serviceId)
@@ -1225,10 +1289,21 @@ export class IncidentService {
     }
     if (can('incident.close') && cmds.includes('close')) allowed.push('close');
     if (can('incident.reopen') && cmds.includes('reopen')) allowed.push('reopen');
+    const monitor = incident.recovery?.monitor;
+    if (
+      active?.config.organization.demoMode &&
+      can('recovery.collectTelemetry') &&
+      monitor &&
+      (incident.status === 'VERIFYING' || (incident.status === 'RESTORED' && !!monitor.restoredAt))
+    ) {
+      allowed.push('collectTelemetry');
+    }
     const submittableChecks =
       incident.status === 'VERIFYING' && can('recovery.submitEvidence')
         ? (incident.recovery?.checks ?? [])
             .filter((c) => c.status === 'MISSING')
+            // Policy-driven: MONITORING_HEALTHY cannot be passed by hand while a recovery monitor decides it.
+            .filter((c) => !(c.requirement === 'MONITORING_HEALTHY' && incident.recovery?.monitor))
             .filter((c) => {
               try {
                 if (active) this.assertMaySubmitRecovery(actor, c.requirement, c.serviceId, active);

@@ -10,16 +10,24 @@ import { RESOLVER_INPUTS, type MeView, type ResolverInput, type ResolverName } f
 import { createAppServices, type AppServices } from '../integrations/forge/composition';
 import { log } from '../integrations/forge/log';
 import { runStorageSelfTest } from '../integrations/forge/self-test';
+import { ForgeTeamworkGraphGateway } from '../integrations/forge/teamwork-graph';
 import { assertAuthorized } from '../platform/authorization/authorize';
 import { resolveActor } from '../platform/authorization/resolve-actor';
 import type { ActorContext } from '../platform/authorization/roles';
 import { createNexaWorkTemplate } from '../platform/configuration/templates/nexawork';
 import { AppError, fail, ok, toErrorDetail, type Result } from '../shared/result';
+import { toFilters } from '../contracts/dashboard';
+
+/** Platform-provided invocation context (never the payload). */
+interface PlatformContext {
+  cloudId?: string;
+}
 
 type Handler<N extends ResolverName> = (
   input: ResolverInput<N>,
   actor: ActorContext,
   svc: AppServices,
+  platform: PlatformContext,
 ) => Promise<unknown>;
 
 const resolver = new Resolver();
@@ -39,7 +47,8 @@ function define<N extends ResolverName>(name: N, handler: Handler<N>): void {
       const svc = createAppServices();
       const accountId = typeof context?.accountId === 'string' ? context.accountId : undefined;
       const actor = await resolveActor(accountId, svc.config, svc.identity);
-      const data = await handler(parsed.data as ResolverInput<N>, actor, svc);
+      const cloudId = typeof context?.cloudId === 'string' ? context.cloudId : undefined;
+      const data = await handler(parsed.data as ResolverInput<N>, actor, svc, cloudId ? { cloudId } : {});
       log('resolver ok', { action: name, durationMs: Date.now() - started });
       return ok(data);
     } catch (err) {
@@ -85,6 +94,9 @@ define('config.loadTemplate', async (_input, actor) => {
 });
 define('demo.seedHistory', (_i, actor, svc) => svc.demo.seedHistory(actor));
 define('demo.runScenario', (i, actor, svc) => svc.demo.runScenario(actor, i.scenario));
+define('dashboard.get', (i, actor, svc) => svc.reporting.dashboard(actor, toFilters(i)));
+define('demo.listScenarios', (_i, actor, svc) => svc.demo.listScenarios(actor));
+define('demo.reset', (_i, actor, svc) => svc.demo.reset(actor));
 define('config.getRoles', (_i, actor, svc) => svc.config.getRoles(actor));
 define('config.setRoles', (i, actor, svc) =>
   svc.config.setRoleAssignments(actor, i.assignments, i.expectedVersion),
@@ -191,6 +203,26 @@ define('incident.confirmRestoration', (i, actor, svc) =>
 define('incident.close', (i, actor, svc) => svc.incidents.close(actor, i.incidentId, i.expectedVersion));
 define('incident.reopen', (i, actor, svc) =>
   svc.incidents.reopen(actor, i.incidentId, i.expectedVersion, i.reason),
+);
+
+// ---------- Recovery Verification Engine ----------
+define('recovery.collectTelemetry', async (i, actor, svc) => {
+  const result = await svc.recovery.collect(actor, i.incidentId);
+  return { result, view: await svc.incidents.get(actor, i.incidentId) };
+});
+define('demo.getTelemetryProfiles', (_i, actor, svc) => svc.demo.getTelemetryProfiles(actor));
+define('demo.setTelemetryProfile', (i, actor, svc) =>
+  svc.demo.setTelemetryProfile(actor, i.serviceId, i.profile),
+);
+
+// ---------- Incident Context Graph ----------
+define('context.get', (i, actor, svc, platform) =>
+  svc.context.forIncident(
+    actor,
+    i.incidentId,
+    // Teamwork Graph is read as the current user; it is only called when the cloud id is known.
+    platform.cloudId ? new ForgeTeamworkGraphGateway(platform.cloudId, actor.accountId, svc.kv) : null,
+  ),
 );
 
 // ---------- IncidentMemory ----------

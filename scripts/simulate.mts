@@ -12,6 +12,9 @@
  *   scenario3   database infrastructure outage, no recent deployment
  *   scenario4   ambiguous latency incident with competing infrastructure / vendor evidence
  *   scenario6   the same alert delivered 3 times, then re-fired twice
+ *   scenario-migration   Booking API 2.5.0 with an irreversible DB migration, then lock-wait latency (demo scenario B)
+ *   scenario-vendor      external Payment Provider outage: Payment API errors + vendor status (demo scenario C)
+ *   metric-sample --service <id> [--degraded|--regressed] [--provider <name>]   one signed recovery metric sample
  *   health      healthy signal for booking-api
  *   qa-result --incident <id> | --release <id> [--failed] [--kind REGRESSION|LOAD_TEST|SMOKE]   CI pipeline QA result
  *   mitigation-result --mitigation <id> [--outcome SUCCESS|FAILURE]   automation reports a mitigation result
@@ -94,7 +97,7 @@ const alert = (over: Record<string, unknown> = {}) => ({
 async function main(): Promise<void> {
   if (command === 'help' || !url || !secret) {
     console.warn(
-      'Set INGEST_URL and INGEST_HMAC_SECRET, then run: node scripts/simulate.mts <scenario2|scenario3|scenario4|scenario6|eval-injection|health|bad-signature|replay> [--release <id>]',
+      'Set INGEST_URL and INGEST_HMAC_SECRET, then run: node scripts/simulate.mts <scenario2|scenario3|scenario4|scenario6|scenario-migration|scenario-vendor|metric-sample|eval-injection|health|bad-signature|replay> [--release <id>]',
     );
     process.exitCode = command === 'help' ? 0 : 1;
     return;
@@ -230,6 +233,105 @@ async function main(): Promise<void> {
         ...(incidentId ? { incidentId } : {}),
         ...(release ? { releaseId: release } : {}),
       });
+      return;
+    }
+    case 'scenario-migration': {
+      const deploymentId = `booking-2.5.0-${Date.now()}`;
+      const base = { deploymentId, service: 'booking-api', version: '2.5.0', environment: 'production' };
+      await send('DeploymentEvent', { ...base, phase: 'STARTED' }, { occurredAt: minutesAgo(20) });
+      await send(
+        'DeploymentEvent',
+        {
+          ...base,
+          phase: 'COMPLETED',
+          ...(releaseId ? { releaseId } : {}),
+          changes: {
+            pullRequests: [{ id: 'PR-131', title: '[Simulated] Add index on bookings(status)' }],
+            commits: [{ sha: 'c3d4e5f6a1b2', message: '[Simulated] migration: bookings status index' }],
+            migrations: [
+              {
+                id: 'M-20261207-bookings-status-idx',
+                description: '[Simulated] Rebuild bookings table with a status index (locks the table)',
+                reversible: false,
+              },
+            ],
+          },
+        },
+        { occurredAt: minutesAgo(14) },
+      );
+      await send(
+        'MonitoringAlert',
+        alert({
+          fingerprint: `migration-${deploymentId}`,
+          signal: 'latency',
+          value: 4200,
+          threshold: 800,
+          summary: '[Simulated] p95 latency 4.2s on /bookings, lock wait timeouts',
+        }),
+      );
+      await send('EvidenceEvent', {
+        service: 'booking-api',
+        kind: 'LOG_EXCERPT',
+        summary: '[Simulated] ERROR Lock wait timeout exceeded; table bookings locked by migration',
+      });
+      return;
+    }
+    case 'scenario-vendor': {
+      await send(
+        'MonitoringAlert',
+        alert({
+          fingerprint: `vendor-${Date.now()}`,
+          service: 'payment-api',
+          signal: 'error_rate',
+          value: 18,
+          threshold: 2,
+          summary: '[Simulated] Card authorisation failures 18% (HTTP 502 from Payment Provider)',
+        }),
+      );
+      await send('EvidenceEvent', {
+        service: 'payment-provider',
+        kind: 'VENDOR_STATUS',
+        summary: '[Simulated] Vendor status page: Payment Provider major outage, card authorisations (EU)',
+      });
+      return;
+    }
+    case 'metric-sample': {
+      const svcIdx = args.indexOf('--service');
+      const service = svcIdx >= 0 ? args[svcIdx + 1] : undefined;
+      const provIdx = args.indexOf('--provider');
+      const provider = provIdx >= 0 ? args[provIdx + 1] : 'simulator';
+      if (!service) {
+        console.warn('Usage: metric-sample --service <id> [--degraded|--regressed] [--provider <name>]');
+        process.exitCode = 1;
+        return;
+      }
+      const shape = args.includes('--regressed')
+        ? 'regressed'
+        : args.includes('--degraded')
+          ? 'degraded'
+          : 'healthy';
+      const metrics =
+        shape === 'healthy'
+          ? {
+              error_rate_5xx_pct: 0.3,
+              latency_p95_ms: 180,
+              availability_pct: 99.98,
+              synthetic_check_pass_pct: 100,
+            }
+          : shape === 'degraded'
+            ? {
+                error_rate_5xx_pct: 3,
+                latency_p95_ms: 600,
+                availability_pct: 99.1,
+                synthetic_check_pass_pct: 80,
+              }
+            : {
+                error_rate_5xx_pct: 12,
+                latency_p95_ms: 2400,
+                availability_pct: 95,
+                synthetic_check_pass_pct: 20,
+              };
+      await send('MetricSample', { service, provider, metrics });
       return;
     }
     case 'health':

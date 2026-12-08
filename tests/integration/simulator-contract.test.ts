@@ -89,8 +89,8 @@ beforeAll(async () => {
 
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
-const simulate = async (command: string, secret = SECRET) => {
-  const { stderr } = await run(process.execPath, ['scripts/simulate.mts', command], {
+const simulate = async (command: string, secret = SECRET, extra: string[] = []) => {
+  const { stderr } = await run(process.execPath, ['scripts/simulate.mts', command, ...extra], {
     env: { ...process.env, INGEST_URL: url, INGEST_HMAC_SECRET: secret, NODE_NO_WARNINGS: '1' },
   });
   return stderr.split('\n').filter((l) => l.startsWith('[simulator]'));
@@ -124,6 +124,28 @@ describe('simulator <-> ingestion contract', () => {
     await simulate('scenario4');
     const portal = (await openIncidents()).find((i) => i.serviceIds.includes('customer-portal'));
     expect(portal?.classification).toBe('INSUFFICIENT_EVIDENCE');
+  });
+
+  it('scenario-migration (demo B): the deployment with an irreversible migration is the correlated hypothesis', async () => {
+    const before = new Set((await openIncidents()).map((i) => i.id));
+    await simulate('scenario-migration');
+    const created = (await openIncidents()).filter((i) => !before.has(i.id));
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      classification: 'DEPLOYMENT_CORRELATED',
+      serviceIds: ['booking-api'],
+    });
+  });
+
+  it('scenario-vendor (demo C): an external dependency outage is classified as third-party', async () => {
+    await simulate('scenario-vendor');
+    const inc = (await openIncidents()).find((i) => i.serviceIds.includes('payment-api'));
+    expect(inc?.classification).toBe('THIRD_PARTY');
+  });
+
+  it('metric-sample: a signed sample is authenticated and validated (no recovery sink wired here)', async () => {
+    const lines = await simulate('metric-sample', SECRET, ['--service', 'booking-api', '--degraded']);
+    expect(lines[0]).toMatch(/HTTP 20[02]/);
   });
 
   it('security: wrong secret => 401 and audited; replayed request => 401', async () => {

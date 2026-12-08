@@ -80,6 +80,16 @@ export interface DeploymentRecord {
   /** True when the release was not APPROVED at deploy time (governance signal). */
   unapproved: boolean;
   source: 'SIMULATOR';
+  /** Absent on deployments recorded before environments were tracked: treated as production. */
+  environment?: 'production' | 'staging' | 'development';
+  /** Change metadata reported with the deployment (simulated source). Text is sanitized and untrusted. */
+  changes?: DeploymentChanges;
+}
+
+export interface DeploymentChanges {
+  pullRequests: { id: string; title: string; url?: string; author?: string; repository?: string }[];
+  commits: { sha: string; message: string }[];
+  migrations: { id: string; description: string; reversible: boolean }[];
 }
 
 export interface Incident {
@@ -108,8 +118,24 @@ export interface Incident {
   updatedAt: string;
   closedAt: string | null;
   reopenCount: number;
+  /** Set when a demo reset archived this simulated incident. It was closed without restoration: never counted as resolved. */
+  demoArchived?: { at: string; by: string } | null;
   /** Current (or last) recovery verification round. null until the incident first enters VERIFYING. */
   recovery: RecoveryVerification | null;
   verificationRounds: number;
+  /** First triage (acknowledgement) time: MTTA. Optional: absent on incidents stored before the dashboard. */
+  acknowledgedAt?: string | null;
+  /** Last confirmed restoration time: MTTR (detection to verified recovery). */
+  restoredAt?: string | null;
+  /** Concluded verification rounds (bounded), for explainability and the recovery success rate. */
+  recoveryHistory?: RecoveryOutcome[];
   version: number;
+}
+
+export interface RecoveryOutcome {
+  round: number;
+  outcome: 'CONFIRMED' | 'FAILED' | 'REGRESSED_AFTER_RESTORE';
+  monitorStatus: 'MONITORING' | 'RECOVERED' | 'REGRESSED' | 'RECOVERY_FAILED' | null;
+  at: string;
+  reasons: string[];
 }

@@ -15,7 +15,12 @@ stateDiagram-v2
   RESTORED --> INVESTIGATING: reopen
   CLOSED --> INVESTIGATING: reopen [IC, reason]
   DETECTED --> CLOSED: dismissAsFalsePositive [IC, reason]
+  VERIFYING --> INVESTIGATING: recovery monitor REGRESSED / RECOVERY_FAILED (policy-driven)
+  RESTORED --> INVESTIGATING: regression within the post-restore watch window (automatic reopen)
+  note right of CLOSED: archiveSimulated (any non-CLOSED state -> CLOSED) [ADMIN, demo mode, demo-run marker]. Closed WITHOUT restoration
 ```
+
+**Mapping to the requested recovery lifecycle (upgrade 2026-12):** MITIGATING → **MONITORING** is `VERIFYING`, **RESOLVED** is `RESTORED`, **CLOSED** is `CLOSED`, and MONITORING → **REOPENED** is the automatic return to `INVESTIGATING` with `reopenCount + 1` and a `recoveryHistory` entry. No duplicate states were added (see `docs/specifications/recovery-verification.md`).
 
 Cause classification sits beside the state machine. It does not add states. Its values are `DEPLOYMENT_CORRELATED`, `INFRASTRUCTURE`, `THIRD_PARTY`, `UNKNOWN` and `INSUFFICIENT_EVIDENCE`. An incident can be investigated whatever cause it is attributed to.
 
@@ -30,6 +35,8 @@ Cause classification sits beside the state machine. It does not add states. Its 
 | close | IC | Postmortem PUBLISHED when the policy requires it for the severity |
 | reopen | IC | A reason is required. Recovery is invalidated |
 | confirmCause | IC, Service Owner | The cause exists. Contradicting evidence is listed in the audit |
+| MONITORING_HEALTHY check (with a recovery policy) | system only | Decided by the recovery monitor. A manual PASS is refused (PRECONDITION_FAILED, audited) |
+| archiveSimulated | ADMIN | Demo mode on. The incident carries the `demo:incident:{id}` marker written by a scenario run. Real incidents can never be archived |
 
 ## Correlation rules (deterministic)
 

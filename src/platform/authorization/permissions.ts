@@ -44,6 +44,8 @@ export const PERMISSIONS = {
   'incident.rejectCause': { roles: ['INCIDENT_COMMANDER', 'DEVELOPER', 'DEVOPS'] },
   'incident.reopen': { roles: ['INCIDENT_COMMANDER'] },
   'incident.close': { roles: ['INCIDENT_COMMANDER'] },
+  /** Demo reset: closes simulated scenario incidents only (demo mode, guarded in IncidentService). */
+  'incident.archiveSimulated': { roles: ['ADMIN'] },
 
   // Mitigation
   'mitigation.propose': { roles: ['DEVOPS', 'DEVELOPER', 'INCIDENT_COMMANDER'] },
@@ -61,6 +63,9 @@ export const PERMISSIONS = {
   'recovery.submitEvidence': { roles: RESPONDER_ROLES },
   'recovery.confirmOwnerCheck': { roles: RESPONDER_ROLES, predicates: ['isServiceOwner'] },
   'recovery.confirmRestoration': { roles: ['INCIDENT_COMMANDER'] },
+  /** Pull samples from the configured monitoring provider (simulated in demo mode). Evaluation stays policy-driven. */
+  'recovery.collectTelemetry': { roles: RESPONDER_ROLES },
+  'context.get': { roles: ALL },
 
   // Learning
   'postmortem.edit': { roles: ['INCIDENT_COMMANDER', 'ENG_MANAGER'] },

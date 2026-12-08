@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-07. **Current phase:** 8 (Submission). 490 backend tests and 16 UI/accessibility tests.
+**Last updated:** 2026-12-08. **Current phase:** 8 (Submission) plus the December enterprise upgrade (local, not yet deployed). 605 backend tests and 28 UI/accessibility tests (`npm run verify`, exit 0).
 **Deadline:** Codegeist 2026, Dec 22, 2026, 12:00pm PT (verified from the official rules).
 **Dev site:** `one-atlas-uydc.atlassian.net` (Forge demo site, active until 2027-02-25).
 
@@ -15,6 +15,7 @@
 | 5 Recovery, Audit, Learning | Dec 13–15 | ◐ Deployed. On the site: recovery to restoration, postmortem published, prevention Jira task created, proposal activated, next release BLOCKED by recurrence with the real incident linked. Lost-update bug found and fixed (337 tests) |
 | 6 Rovo | Dec 16–17 | ☑ Verified on site 2026-12-03: agent "Reliability Commander" answers in Rovo chat from live data, refuses to approve, ignores injected instructions. 5/16 eval cases passed (owner-reported); full run pending |
 | 7 Hardening | Dec 18–19 | ◐ Display names (verified on site 2026-12-03), code splitting, UI and accessibility tests, resolver authorization sweep and security review (SR-1 fixed), multi-user release approval walkthrough (2026-12-07). Pending: full eval run with transcripts; optional mitigation approval walkthrough |
+| U Enterprise upgrade (`docs/upgrade/2026-12-enterprise-upgrade.md`) | Dec 7–8 | ◐ Implemented locally, all gates green. Includes the Recovery Verification Engine, Incident Context Graph (+ Teamwork Graph), 4 new Rovo tools, scenarios B and C with run guard and reset, the Reliability Impact Dashboard, and the 7 E2E flows. **Pending:** dev deploy plus install upgrade (new read-only graph scopes, org admin consent), site verification, E17–E21 in Rovo chat, commit |
 | 8 Submission | Dec 20–21 | ◐ Judge experience: Roles tab and in-app demo scenarios (deployed to development). Judge guide, Devpost text and video script drafted in `docs/submission/`. Pending: production deploy and installation link (needs owner approval), video, AI eval run, submission |
 
 ## Feature status
@@ -50,6 +51,13 @@ Legend:
 | Signed QaResult ingestion (CI pipelines) for incidents and releases | Implemented (local) |
 | Rovo agent "Reliability Commander": 8 GET actions with UI-equal authorization, context-only identity, untrusted-text marking, size cap; Ask buttons via `rovo.open` | Implemented (verified in Rovo chat) |
 | Admin roles form (Roles tab) and in-app demo scenarios (**Simulated** events through the real ingestion pipeline) | Implemented (local), deployed to development |
+| Recovery Verification Engine (policies, monitor, regression reopen, sweep) | Implemented (local). Provider **Simulated** (demo mode); signed `MetricSample` ingestion implemented |
+| Incident Context Graph (graph + list, bases, impact, answers, source status) | Implemented (local) |
+| Teamwork Graph linked PRs/deployments (as the user) | Implemented, **not verified on site** |
+| Rovo tools: explain-root-cause, generate-response-plan, explain-release-gate, summarize-postmortem; upgraded get-incident-context | Implemented (local), contract and E2E tested; chat evaluation pending |
+| Demo scenarios B (DB migration) and C (third-party outage), expected outcomes, duplicate-run guard, reset via guarded `archiveSimulated`, telemetry profiles UI | Implemented (local). Events **Simulated** |
+| Reliability Impact Dashboard (`dashboard.get`, Reliability impact tab) | Implemented (local) |
+| Pull-based monitoring providers, Confluence runbook search | Planned |
 | Forms for the rest of the configuration (instead of JSON) | Planned |
 | Monitoring/CI/QA sources | Planned as **Simulated** (signed simulator, Phase 3) |
 | Outbox redelivery (scheduled reconciler) | Planned (Phase 4, backlog C-3) |
@@ -94,6 +102,12 @@ Legend:
   - an activated proposal whose gate is missing can be re-applied.
 
 ## Known limitations
+- **Upgrade (2026-12):**
+  - Simulated telemetry only; recovery windows are real time.
+  - Teamwork Graph node fields are unverified and data appears only with a connected dev tool.
+  - Dashboard bounds: 500 incidents, 300 releases (`truncated` flag).
+  - Incidents from before the upgrade are excluded from MTTA and MTTR.
+  - Demo reset archives and never deletes.
 - Escalation timers (C-5) are deferred.
 - The configuration on the site predates response policies. Reload the NexaWork template to get them (setup guide Part 8).
 - Infrastructure or health evidence for a shared dependency (e.g. Database Infrastructure) is attached to every open incident whose services depend on it. This is by design (impact propagation), but it can add noise when many incidents are open.
@@ -113,3 +127,9 @@ Legend:
 - Outbox events are pushed after commit. Until the reconciler exists (Phase 4), a failed push leaves the event in the outbox undelivered. Phase 1 has no side-effecting consumers, so nothing is lost functionally.
 
 - 2026-12-07: Test users "Release Manager" (RELEASE_MANAGER) and "QA Tester" (QA, ENG_MANAGER, INCIDENT_COMMANDER) were added on the dev site. The site's approval policy now requires RELEASE_MANAGER + ENG_MANAGER for MEDIUM releases (the template default is RELEASE_MANAGER only).
+
+- 2026-12-08: **Enterprise upgrade decisions.**
+  - The requested states map onto the existing machine: MONITORING = VERIFYING, RESOLVED = RESTORED, REOPENED = automatic return to INVESTIGATING. No duplicate states.
+  - Demo reset archives through a guarded, audited transition instead of purging, to keep the audit trail intact.
+  - The agent does not query the Teamwork Graph; only the UI does.
+  - `rovo:skill` and `rovo:mcp` were not adopted: they are Preview and need `app.rovo` metadata from 2027-01-05.

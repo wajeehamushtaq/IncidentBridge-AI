@@ -47,3 +47,7 @@ export const getMitigationAndRecovery = make('get-mitigation-and-recovery');
 export const getIncidentTimeline = make('get-incident-timeline');
 export const getReleaseRisk = make('get-release-risk');
 export const getOutstandingPrevention = make('get-outstanding-prevention');
+export const explainRootCause = make('explain-root-cause');
+export const generateResponsePlan = make('generate-response-plan');
+export const explainReleaseGate = make('explain-release-gate');
+export const summarizePostmortem = make('summarize-postmortem');

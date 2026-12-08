@@ -4,6 +4,7 @@
  */
 import type { RECOVERY_REQUIREMENTS } from '../../../platform/configuration/schema';
 import { AppError } from '../../../shared/result';
+import type { RecoveryMonitor } from './monitoring';
 
 export type RequirementType = (typeof RECOVERY_REQUIREMENTS)[number];
 export type CheckStatus = 'MISSING' | 'PASSED' | 'FAILED' | 'NOT_APPLICABLE';
@@ -29,6 +30,11 @@ export interface RecoveryVerification {
   status: 'NOT_READY' | 'READY' | 'FAILED' | 'CONFIRMED';
   confirmedBy: string | null;
   confirmedAt: string | null;
+  /**
+   * Metric-based monitor (Recovery Verification Engine). When present, MONITORING_HEALTHY is decided by the
+   * recovery policy and cannot be passed manually. Absent on rounds stored before the engine existed.
+   */
+  monitor?: RecoveryMonitor | null;
 }
 
 const check = (id: string, requirement: RequirementType, serviceId: string | null): RecoveryCheck => ({
@@ -63,6 +69,7 @@ export function startVerification(input: {
   verifiedMitigation: { id: string; completedAt: string } | null;
   noMitigationReason: string | null;
   now: Date;
+  monitor?: RecoveryMonitor | null;
 }): RecoveryVerification {
   const checks: RecoveryCheck[] = [];
   for (const r of input.requirements) {
@@ -99,6 +106,7 @@ export function startVerification(input: {
     status: readiness({ checks }).status,
     confirmedBy: null,
     confirmedAt: null,
+    monitor: checks.some((c) => c.requirement === 'MONITORING_HEALTHY') ? (input.monitor ?? null) : null,
   };
 }
 

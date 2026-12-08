@@ -108,6 +108,15 @@ export const EVENT_SCHEMAS = {
   }),
   'ServiceRestored@1': z.strictObject({ ...incidentRef, confirmedBy: z.string(), round: z.int().min(1) }),
   'IncidentReopened@1': z.strictObject({ ...incidentRef, reason: z.string() }),
+  /** Recovery Verification Engine: emitted when the monitor decision changes (not on every sample). */
+  'RecoveryMonitorEvaluated@1': z.strictObject({
+    ...incidentRef,
+    round: z.int().min(1),
+    status: z.enum(['MONITORING', 'RECOVERED', 'REGRESSED', 'RECOVERY_FAILED']),
+    effect: z.enum(['NONE', 'CHECK_PASSED', 'CHECK_FAILED', 'REOPENED']),
+    services: z.array(z.strictObject({ serviceId: z.string(), status: z.string() })),
+    simulated: z.boolean(),
+  }),
 
   // Continuous Learning
   'PostmortemPublished@1': z.strictObject({

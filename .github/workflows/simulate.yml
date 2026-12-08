@@ -10,7 +10,18 @@ on:
       scenario:
         description: Simulator command
         type: choice
-        options: [scenario2, scenario3, scenario4, scenario6, health, bad-signature, replay]
+        options:
+          [
+            scenario2,
+            scenario3,
+            scenario4,
+            scenario6,
+            scenario-migration,
+            scenario-vendor,
+            health,
+            bad-signature,
+            replay,
+          ]
         default: scenario2
       release:
         description: Optional release id for scenario2 (links the deployment to a release)

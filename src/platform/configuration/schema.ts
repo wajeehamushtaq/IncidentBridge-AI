@@ -46,6 +46,24 @@ export const RECOVERY_REQUIREMENTS = [
   'MITIGATION_EXECUTED',
 ] as const;
 
+/**
+ * Recovery Verification Engine metrics (docs/specifications/recovery-verification.md).
+ * Provider-independent names; an adapter maps its provider's metrics onto these.
+ */
+export const RECOVERY_METRICS = [
+  'error_rate_5xx_pct',
+  'latency_p95_ms',
+  'latency_p99_ms',
+  'cpu_pct',
+  'memory_pct',
+  'queue_lag_seconds',
+  'availability_pct',
+  'synthetic_check_pass_pct',
+] as const;
+export type RecoveryMetric = (typeof RECOVERY_METRICS)[number];
+export const METRIC_OPERATORS = ['LT', 'LTE', 'GT', 'GTE'] as const;
+export type MetricOperator = (typeof METRIC_OPERATORS)[number];
+
 const slug = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]{0,40}$/, 'Use lowercase letters, digits and dashes (max 41).');
@@ -62,6 +80,18 @@ export const serviceSchema = z.strictObject({
   ownerTeamId: slug,
   ownerAccountIds: z.array(accountId).max(20),
   dependsOn: z.array(slug).max(50),
+  /** EXTERNAL = a third-party dependency (vendor) modelled in the registry so outages propagate impact. */
+  kind: z.enum(['INTERNAL', 'EXTERNAL']).optional(),
+  /** Runbooks and docs configured by admins (e.g. Confluence page URLs). Shown in the context graph as CONFIGURED. */
+  runbooks: z
+    .array(
+      z.strictObject({
+        title: z.string().trim().min(1).max(120),
+        url: z.url({ protocol: /^https$/ }).max(500),
+      }),
+    )
+    .max(10)
+    .optional(),
 });
 
 export const teamSchema = z.strictObject({
@@ -86,6 +116,40 @@ export const gateSchema = z.strictObject({
   requiresAnyOf: z.array(z.enum(GATE_EVIDENCE_KINDS)).min(1),
   explanation: z.string().max(400),
 });
+
+/**
+ * A recovery policy decides MONITORING_HEALTHY from metric samples. Healthy = every condition meets `threshold`.
+ * Regression = a metric crosses its (worse) `regressionThreshold` in `regressionConsecutive` consecutive samples.
+ */
+export const recoveryPolicySchema = z.strictObject({
+  id: slug,
+  name,
+  /** Services this policy applies to. A service without a matching policy uses the `isDefault` policy, if any. */
+  serviceIds: z.array(slug).max(50),
+  isDefault: z.boolean().default(false),
+  conditions: z
+    .array(
+      z.strictObject({
+        metric: z.enum(RECOVERY_METRICS),
+        operator: z.enum(METRIC_OPERATORS),
+        threshold: z.number().finite().min(0),
+        regressionThreshold: z.number().finite().min(0).optional(),
+      }),
+    )
+    .min(1)
+    .max(RECOVERY_METRICS.length),
+  /** Healthy samples must span at least this long, with no gap larger than maxSampleGapMinutes. */
+  healthyWindowMinutes: z.int().min(1).max(240),
+  minConsecutiveHealthy: z.int().min(1).max(100),
+  regressionConsecutive: z.int().min(1).max(20).default(2),
+  /** Not recovered by startedAt + timeout -> RECOVERY_FAILED. */
+  recoveryTimeoutMinutes: z.int().min(5).max(1440),
+  /** After restoration, a regression within this window reopens the incident automatically. 0 = off. */
+  postRestoreWatchMinutes: z.int().min(0).max(1440).default(30),
+  /** A gap between samples larger than this breaks the healthy streak (missing data is UNKNOWN). */
+  maxSampleGapMinutes: z.int().min(1).max(60).default(5),
+});
+export type RecoveryPolicy = z.infer<typeof recoveryPolicySchema>;
 
 export const configurationSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -139,6 +203,8 @@ export const configurationSchema = z.strictObject({
     approvalTtlMinutes: z.int().min(5).max(1440),
   }),
   recoveryRequirements: severityRecord(z.array(z.enum(RECOVERY_REQUIREMENTS))),
+  /** Metric-based recovery policies (Recovery Verification Engine). Empty = MONITORING_HEALTHY is manual/signal-based. */
+  recoveryPolicies: z.array(recoveryPolicySchema).max(50).default([]),
   postmortemRequiredFor: z.array(z.enum(SEVERITIES)),
   /** Ordered: first matching rule wins. No match -> defaultSeverity. */
   severityRules: z

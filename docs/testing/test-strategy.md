@@ -41,3 +41,26 @@ Each test name begins with its spec ID, e.g. `it('FR-A3/AC-2 unknown QA contribu
 
 ## 6. Reporting
 `docs/testing/test-report.md` is regenerated at each phase end from the actual runs. It records the date, the commit, pass/fail counts and coverage. Results are never written by hand.
+
+## 7. Upgrade 2026-12: end-to-end flows
+
+The E2E tests run the **real** application services on in-memory platform adapters (`tests/support/harness.ts`, wired like `src/integrations/forge/composition.ts`). Only storage, queue, Jira and the clock are fakes.
+
+| # | Flow | Test |
+|---|---|---|
+| 1 | Deployment regression → rollback approval → recovery → resolution | `tests/e2e/demo-scenarios.test.ts` (Scenario A), `tests/e2e/recovery-verification.test.ts` |
+| 2 | DB migration → investigation → release gate | `tests/e2e/demo-scenarios.test.ts` (Scenario B) |
+| 3 | Dependency outage → graph → coordination → recovery | `tests/e2e/demo-scenarios.test.ts` (Scenario C) |
+| 4 | Unauthorized user approving a mitigation | `tests/e2e/demo-scenarios.test.ts`, `tests/security/separation-of-duties.test.ts` |
+| 5 | Creator approving their own release | `tests/e2e/ai-governance.test.ts` |
+| 6 | Failed recovery reopening | `tests/e2e/recovery-verification.test.ts` (E2E 6) |
+| 7 | AI attempting to bypass approval | `tests/e2e/ai-governance.test.ts` (E2E 7) |
+
+Other new suites:
+- `tests/unit/agents/advisor.test.ts`;
+- `tests/unit/modules/{recovery,context,reporting}`;
+- `tests/integration/context-graph.test.ts`;
+- `tests/e2e/reliability-dashboard.test.ts`;
+- UI suites `static/frontend/tests/{recovery-monitor,context-graph,dashboard}.test.tsx`, each with an axe check.
+
+**Run:** `npm test` (backend), `npm run frontend:test` (UI), `npm run verify` (everything, same as CI). The browser-level check of the real site is manual (judge guide).

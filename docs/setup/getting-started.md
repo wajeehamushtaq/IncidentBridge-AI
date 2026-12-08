@@ -205,6 +205,68 @@ IncidentBridge creates **real Jira issues** for each responding team in the proj
    3. Click **Activate configuration**.
 3. **Approve the new permission when Jira asks.** The app now needs `write:jira-work` to create issues. The CI deploy upgrades the installation, and Jira may show "Update available" or ask an admin to accept the new permission.
 
+## Part 9: Upgrade to the December 2026 version (development site only)
+
+**Why:** this version adds the recovery engine, the context graph, the new Rovo tools, demo scenarios B and C, demo reset and the Reliability impact tab. It also adds **two read-only Teamwork Graph scopes**, so the installation must be upgraded and an **organization admin must approve the new permissions**. Never use `-e production` here.
+
+1. Open a terminal in the project folder and select Node 24:
+   ```bash
+   cd ~/Desktop/incidentbridge-ai && nvm use
+   ```
+   **Check:** `node -v` prints `v24.…`.
+2. Install dependencies:
+   ```bash
+   npm ci && npm run frontend:install
+   ```
+   **Check:** both finish without `ERR!`.
+3. Run every check (the same as CI):
+   ```bash
+   npm run verify
+   ```
+   **Check:** the last test summaries say `Tests  605 passed` (backend) and `Tests  28 passed` (UI), with no `error` lines. If something fails, stop and send Claude the output.
+4. Build the frontend. A deploy uploads `static/frontend/build`, so this step is required:
+   ```bash
+   npm run frontend:build
+   ```
+5. Lint the manifest:
+   ```bash
+   forge lint
+   ```
+   **Expected:** `0 errors, 0 warnings, 1 approval` (MAJOR_VERSION_RULE, caused by the new scopes). This is expected.
+6. Deploy to **development**:
+   ```bash
+   forge deploy -e development
+   ```
+   If asked to confirm a major version upgrade, answer **yes**.
+   **Alternative:** push the branch, then run the GitHub workflow **Deploy (development)** with **install** ticked. Claude does not push without your approval.
+7. Upgrade the installation and accept the new permissions:
+   ```bash
+   forge install -e development --site one-atlas-uydc.atlassian.net --product jira --upgrade
+   ```
+   **Check:** the scopes list includes `read:graph:pull-request:external` and `read:graph:deployment:external`. You must be an **organization admin** to approve them.
+8. Load the new template (admin page **Apps → Manage apps → IncidentBridge AI**):
+   1. Click **Load NexaWork template**. It now has 7 services, including Payment API and the external Payment Provider, plus recovery policies.
+   2. In `services`, add your own accountId to `ownerAccountIds` of `payment-api` and `booking-api`, so you can confirm recovery as the service owner.
+   3. Click **Activate configuration**, then re-add your roles in the **Roles** tab if needed.
+9. Check the result:
+   - **Apps → IncidentBridge AI** shows a **Reliability impact** tab.
+   - **Admin → Demo scenarios** lists scenarios A–G, a **Simulated telemetry** section and **Reset demo…**.
+   - An incident page shows **Incident context graph** (graph and list) and, after a mitigation, the **Recovery verification engine** section.
+10. Send Claude:
+    - the `forge deploy` and `forge install` result lines;
+    - the "Atlassian Teamwork Graph" source status shown on an incident's context graph (expected `EMPTY` unless a development tool is connected);
+    - whether Rovo shows the new tools (for example "Explain root cause hypotheses").
+
+### Environment variables and secrets
+| Name | Where | Required | Purpose |
+|---|---|---|---|
+| `INGEST_HMAC_SECRET` | Forge encrypted variable (`forge variables set --encrypt INGEST_HMAC_SECRET`; the deploy workflow sets it from the GitHub secret) | For signed ingestion | HMAC key of the ingestion web trigger. Without it, ingestion fails closed (503). In-app demo scenarios do not need it |
+| `INGEST_HMAC_SECRET`, `INGEST_URL` | Local `.env.simulator` (git-ignored) | Only to run `scripts/simulate.mts` locally | Signing key and web trigger URL |
+| `FORGE_EMAIL`, `FORGE_API_TOKEN` | GitHub repository secrets | Only for the GitHub deploy workflow | Forge CLI login in CI |
+| `INGEST_HMAC_SECRET` | GitHub repository secret | For CI deploy and `simulate.yml` | Copied into Forge on deploy |
+
+No other configuration is read from the environment. Everything else (services, teams, policies, recovery policies, roles, demo mode) is the versioned configuration on the admin page.
+
 ## What to send back to Claude
 
 | Item | Example |

@@ -56,11 +56,18 @@ describe('manifest.yml contract', () => {
   it('uses the Node 24 runtime and least-privilege scopes', () => {
     expect(manifest.app.runtime.name).toBe('nodejs24.x');
     expect(manifest.permissions.scopes.sort()).toEqual([
+      // Teamwork Graph (Preview), read-only, used asUser for the Incident Context Graph: 2 object types only.
+      'read:graph:deployment:external',
+      'read:graph:pull-request:external',
       'read:jira-user',
       'read:jira-work',
       'storage:app',
       'write:jira-work',
     ]);
+    // No write or broad graph scopes (least privilege).
+    expect(
+      manifest.permissions.scopes.filter((s) => s.startsWith('write:graph') || s === 'read:graph:jira'),
+    ).toEqual([]);
   });
 });
 

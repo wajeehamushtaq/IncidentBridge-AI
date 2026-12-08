@@ -93,6 +93,9 @@ const PAYLOADS: Record<ResolverName, Record<string, unknown>> = {
   'config.loadTemplate': { template: 'nexawork' },
   'demo.seedHistory': {},
   'demo.runScenario': { scenario: 'deployment-regression' },
+  'demo.listScenarios': {},
+  'dashboard.get': { from: '2026-12-01', to: '2026-12-31' },
+  'demo.reset': {},
   'config.getRoles': {},
   'config.setRoles': { assignments: [{ accountId: STRANGER, roles: ['ADMIN'] }], expectedVersion: 1 },
   'release.formOptions': {},
@@ -168,6 +171,10 @@ const PAYLOADS: Record<ResolverName, Record<string, unknown>> = {
   'policyProposal.reject': { proposalId: ID, reason: 'not a good gate' },
   'audit.listGlobal': {},
   'audit.verifyChain': { correlationId: `incident:${ID}` },
+  'recovery.collectTelemetry': { incidentId: ID },
+  'context.get': { incidentId: ID },
+  'demo.getTelemetryProfiles': {},
+  'demo.setTelemetryProfile': { serviceId: 'booking-api', profile: 'REGRESSING' },
 };
 
 /** Only these may succeed for a signed-in user without a role (they reveal nothing about the organisation). */

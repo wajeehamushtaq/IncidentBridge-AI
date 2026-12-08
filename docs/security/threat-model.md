@@ -80,3 +80,22 @@ Checked with no finding:
 - Internal errors map to a generic `INTERNAL` message. Logs use an allow-list of keys (no payloads, text or secrets).
 - Display names are fetched as the signed-in user, so Jira profile-visibility rules apply. They are display-only; authorization never uses names.
 - The "Ask Reliability Commander" prompt contains only ids, never user-entered text.
+
+## 6. Upgrade 2026-12: new surface and controls
+
+| Threat | Control | Test |
+|---|---|---|
+| Forged telemetry declares recovery | `MetricSample` is HMAC-signed like every ingestion event. Samples before mitigation completion, more than 2 min in the future, outside the watch window, or for unmonitored services are ignored. The decision needs a full healthy window **and** the IC's confirmation | `tests/e2e/recovery-verification.test.ts`, `tests/unit/modules/recovery/monitoring.test.ts` |
+| Manual override of policy-driven monitoring | A manual PASS of MONITORING_HEALTHY under a policy is refused and audited | E2E 1 |
+| Duplicate or reordered sample delivery changes the outcome | Dedup by sample id. Evaluation is order-independent | recovery E2E |
+| Teamwork Graph leaks data a user cannot see | Called **as the user** (`asUser().requestTeamworkGraph`). The cache key includes the accountId. Only 2 read-only scopes. Titles are sanitized; only https URLs are rendered | `tests/unit/modules/context/graph.test.ts`, `tests/contract/manifest.test.ts` (no write or broad graph scopes) |
+| Context graph presents correlation as causation | Edges carry a basis. A cause is CONFIRMED only after a human decision; rejected hypotheses get no edge | `tests/integration/context-graph.test.ts` |
+| AI bypasses approval (prompt injection, smuggled `accountId`/`approve` inputs, urgency) | Actions are GET-only. `AgentServices` exposes read methods only. Identity comes from the context. Undeclared inputs are stripped. Free text is `untrusted_text`. Authority is read from the permission table | `tests/e2e/ai-governance.test.ts` (every action × every role leaves entities, audit and outbox unchanged) |
+| Demo reset abused to close real incidents or erase history | ADMIN, demo mode, and a `demo:incident:{id}` marker written only by `DemoService.runScenario`. Each archive is audited. Nothing is deleted | `tests/security/separation-of-duties.test.ts`, `tests/e2e/demo-scenarios.test.ts` |
+| One person pushes a mitigation through alone | `notCreator` predicate; each required role needs a different approver | `tests/security/separation-of-duties.test.ts`, E2E 4 |
+| Dashboard misleads (fabricated improvement, Unknown shown as 0) | Recorded data only; `null` = Unknown; `n` and the definition are returned; simulated data is labelled | `tests/unit/modules/reporting/metrics.test.ts` |
+
+**Residual risks:**
+- The Teamwork Graph node field names are unverified (Preview API).
+- The simulated provider is not a real monitoring integration.
+- The agent's prose quality is still measured manually (AI eval E17–E21 pending).

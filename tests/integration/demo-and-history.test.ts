@@ -37,10 +37,13 @@ async function setup(config: unknown) {
 }
 
 describe('NexaWork template', () => {
-  it('is a valid configuration with the five demo services and eight teams', () => {
+  it('is a valid configuration with the seven demo services (one external vendor) and eight teams', () => {
     const r = validateConfiguration(createNexaWorkTemplate({ adminAccountId: ADMIN }));
     expect(r.errors).toEqual([]);
-    expect(r.config?.services).toHaveLength(5);
+    expect(r.config?.services).toHaveLength(7);
+    expect(r.config?.services.filter((x) => x.kind === 'EXTERNAL').map((x) => x.id)).toEqual([
+      'payment-provider',
+    ]);
     expect(r.config?.teams).toHaveLength(8);
     expect(r.config?.organization.demoMode).toBe(true);
   });

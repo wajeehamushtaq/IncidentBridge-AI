@@ -105,3 +105,61 @@ The tree follows master spec §14. Changes:
 - `src/integrations/{forge,memory}` split ports from adapters.
 - `contracts/` holds TypeScript Zod modules plus generated JSON Schema rather than hand-written JSON.
 - The `tests/e2e` suite runs against the Custom UI with a mocked bridge. Real-site checks are a manual checklist.
+
+## 8. Upgrade 2026-12: enterprise reliability architecture
+
+The upgrade keeps the modular monolith. It adds three bounded contexts (**recovery monitoring**, **organizational context**, **reporting**), a provider port for telemetry, a gateway for the Teamwork Graph, and five deterministic advisor views for the Rovo agent. No new manifest modules were added except four Rovo `action`s and their functions. The only new scopes are two read-only Teamwork Graph scopes.
+
+```mermaid
+flowchart LR
+  subgraph Sources[Event sources]
+    SIM[Signed simulator<br/>scripts/simulate.mts]
+    DEMO[In-app demo scenarios A–G<br/>Simulated, admin + demo mode]
+  end
+  subgraph App[IncidentBridge Forge app]
+    ING[Ingestion router<br/>Zod + HMAC + dedup]
+    INC[Incident service<br/>workflow: DETECTED…VERIFYING→RESTORED→CLOSED]
+    MIT[Mitigation service<br/>distinct approvers, SoD]
+    ORC[Team Orchestrator<br/>real Jira issues]
+    REC[Recovery monitoring service<br/>policy-driven, deterministic]
+    PROV[[MonitoringProvider port]]
+    SIMP[Simulated provider]
+    CTX[Context service<br/>Incident Context Graph]
+    TWG[[TeamworkGraphGateway]]
+    REP[Reporting service<br/>Reliability Impact Dashboard]
+    ADV[Advisor views<br/>facts / hypotheses / unknowns / authority]
+    RUN[CommandRunner<br/>audit hash chain + outbox]
+  end
+  JIRA[(Jira)]
+  TW[(Atlassian Teamwork Graph<br/>Preview, as the user)]
+  ROVO[Rovo: Reliability Commander<br/>GET actions only]
+  UI[Custom UI]
+
+  SIM -- MonitoringAlert / DeploymentEvent / MetricSample --> ING
+  DEMO --> ING
+  ING --> INC & MIT & REC
+  INC --> ORC --> JIRA
+  REC --> PROV --> SIMP
+  REC -- applyMonitor --> INC
+  CTX --> INC & ORC & MIT
+  CTX --> TWG --> TW
+  REP --> INC & MIT & ORC
+  ROVO --> ADV --> INC & CTX & MIT
+  UI --> INC & MIT & REC & CTX & REP
+  INC & MIT & REC --> RUN
+```
+
+| Component | Status | Notes |
+|---|---|---|
+| Recovery Verification Engine (`src/modules/recovery/domain/monitoring.ts`, `application/recovery-monitoring-service.ts`) | Implemented | Policy snapshot per round; order-independent; MONITORING_HEALTHY decided by the system; IC still confirms restoration |
+| `MonitoringProvider` + simulated provider (`src/integrations/simulated/`) | **Simulated** | Active only in demo mode. External providers send signed `MetricSample`s (implemented). Pull integrations (Datadog, Prometheus…) are **Planned** |
+| Incident Context Graph (`src/modules/context/`) | Implemented | Pure graph builder; every edge has a basis (CONFIGURED, OBSERVED, CORRELATED, CONFIRMED, DERIVED, SIMULATED, TEAMWORK_GRAPH) |
+| Teamwork Graph gateway (`src/integrations/forge/teamwork-graph.ts`) | Implemented, **not verified on site** | `requestTeamworkGraph` as the user, 2 read scopes, 5-min per-user cache, honest EMPTY/UNAVAILABLE |
+| Reporting (`src/modules/reporting/`) | Implemented | Recorded data only; Unknown ≠ 0; definitions and n per metric |
+| Rovo advisor (`src/agents/advisor.ts`) | Implemented, new actions not yet run in Rovo chat | Read-only; authority from the live permission table |
+| Demo run guard and reset (`src/platform/demo/`) | Implemented | Guarded `archiveSimulated` transition; nothing is deleted |
+
+New entry points:
+- resolvers `context.get`, `recovery.collectTelemetry`, `dashboard.get`, `demo.listScenarios`, `demo.reset`, `demo.getTelemetryProfiles` and `demo.setTelemetryProfile` (see `contracts/api/resolvers.md`);
+- Rovo actions `explain-root-cause`, `generate-response-plan`, `explain-release-gate` and `summarize-postmortem`;
+- the scheduled reconcile step `recovery` (sweeps monitors for timeouts and watch-window expiry).

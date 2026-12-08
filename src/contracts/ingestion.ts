@@ -1,6 +1,6 @@
 /** Ingestion contract v1 (contracts/api/resolvers.md, "Ingestion Contract"). Strict schemas, bounded sizes. */
 import { z } from 'zod';
-import { ALERT_SIGNALS } from '../platform/configuration/schema';
+import { ALERT_SIGNALS, RECOVERY_METRICS, type RecoveryMetric } from '../platform/configuration/schema';
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,40}$/);
 const ext = z.string().regex(/^[A-Za-z0-9._:-]{1,100}$/);
@@ -38,6 +38,36 @@ export const ingestionSchema = z.discriminatedUnion('type', [
       service: slug,
       phase: z.enum(['STARTED', 'COMPLETED', 'FAILED', 'ROLLED_BACK']),
       version: z.string().min(1).max(40),
+      /** Target environment (dashboard filter). Absent = production. */
+      environment: z.enum(['production', 'staging', 'development']).optional(),
+      /** Change metadata from the CI/CD pipeline (simulated source in the MVP). Untrusted text: sanitized. */
+      changes: z
+        .strictObject({
+          pullRequests: z
+            .array(
+              z.strictObject({
+                id: ext,
+                title: text.min(1),
+                url: z
+                  .url({ protocol: /^https$/ })
+                  .max(500)
+                  .optional(),
+                author: z.string().max(100).optional(),
+                repository: ext.optional(),
+              }),
+            )
+            .max(10)
+            .default([]),
+          commits: z
+            .array(z.strictObject({ sha: z.string().regex(/^[0-9a-f]{7,40}$/), message: text.min(1) }))
+            .max(20)
+            .default([]),
+          migrations: z
+            .array(z.strictObject({ id: ext, description: text.min(1), reversible: z.boolean() }))
+            .max(5)
+            .default([]),
+        })
+        .optional(),
     }),
   ),
   envelope(
@@ -67,6 +97,21 @@ export const ingestionSchema = z.discriminatedUnion('type', [
     z.strictObject({ mitigationId: ext, outcome: z.enum(['SUCCESS', 'FAILURE']), summary: text.min(1) }),
   ),
   envelope(
+    'MetricSample',
+    z.strictObject({
+      service: slug,
+      /** Monitoring provider that produced the sample (label only; the envelope source stays SIMULATOR). */
+      provider: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
+      metrics: z
+        .strictObject(
+          Object.fromEntries(
+            RECOVERY_METRICS.map((m) => [m, z.number().finite().min(0).max(10_000_000).optional()]),
+          ) as Record<RecoveryMetric, z.ZodOptional<z.ZodNumber>>,
+        )
+        .refine((m) => Object.values(m).some((v) => v !== undefined), 'At least one metric is required.'),
+    }),
+  ),
+  envelope(
     'EvidenceEvent',
     z.strictObject({
       service: slug,
@@ -78,6 +123,10 @@ export const ingestionSchema = z.discriminatedUnion('type', [
 
 export type IngestionEvent = z.infer<typeof ingestionSchema>;
 export type MonitoringAlertEvent = Extract<IngestionEvent, { type: 'MonitoringAlert' }>;
-export type IncidentIngestionEvent = Exclude<IngestionEvent, { type: 'MitigationResult' | 'QaResult' }>;
+export type IncidentIngestionEvent = Exclude<
+  IngestionEvent,
+  { type: 'MitigationResult' | 'QaResult' | 'MetricSample' }
+>;
+export type MetricSampleEvent = Extract<IngestionEvent, { type: 'MetricSample' }>;
 export type QaResultEvent = Extract<IngestionEvent, { type: 'QaResult' }>;
 export type DeploymentIngestEvent = Extract<IngestionEvent, { type: 'DeploymentEvent' }>;

@@ -219,6 +219,73 @@ export function validateConfiguration(input: unknown): ValidationResult {
     });
   }
 
+  // ---------- Recovery policies (Recovery Verification Engine) ----------
+  errors.push(
+    ...duplicates(
+      c.recoveryPolicies,
+      (p) => p.id,
+      (i) => `recoveryPolicies[${i}].id`,
+    ),
+  );
+  if (c.recoveryPolicies.filter((p) => p.isDefault).length > 1) {
+    errors.push({ path: 'recoveryPolicies', message: 'At most one recovery policy can be the default.' });
+  }
+  const covered = new Map<string, string>();
+  c.recoveryPolicies.forEach((p, i) => {
+    const path = `recoveryPolicies[${i}]`;
+    const unknown = p.serviceIds.filter((s) => !serviceIds.has(s));
+    if (unknown.length > 0)
+      errors.push({ path: `${path}.serviceIds`, message: `Unknown services: ${unknown.join(', ')}.` });
+    for (const s of p.serviceIds) {
+      const other = covered.get(s);
+      if (other)
+        errors.push({
+          path: `${path}.serviceIds`,
+          message: `Service '${s}' is already covered by recovery policy '${other}'.`,
+        });
+      covered.set(s, p.id);
+    }
+    if (p.serviceIds.length === 0 && !p.isDefault) {
+      errors.push({
+        path: `${path}.serviceIds`,
+        message: 'Name at least one service or mark it as default.',
+      });
+    }
+    errors.push(
+      ...duplicates(
+        p.conditions,
+        (x) => x.metric,
+        (j) => `${path}.conditions[${j}].metric`,
+      ),
+    );
+    p.conditions.forEach((x, j) => {
+      if (x.regressionThreshold === undefined) return;
+      const worse =
+        x.operator === 'LT' || x.operator === 'LTE'
+          ? x.regressionThreshold > x.threshold
+          : x.regressionThreshold < x.threshold;
+      if (!worse) {
+        errors.push({
+          path: `${path}.conditions[${j}].regressionThreshold`,
+          message: `The regression threshold must be worse than the healthy threshold (${x.operator} ${x.threshold}).`,
+        });
+      }
+    });
+    if (p.recoveryTimeoutMinutes <= p.healthyWindowMinutes) {
+      errors.push({
+        path: `${path}.recoveryTimeoutMinutes`,
+        message: 'The recovery timeout must be longer than the healthy window.',
+      });
+    }
+  });
+  const monitored = c.recoveryRequirements.P1.includes('MONITORING_HEALTHY');
+  if (monitored && c.recoveryPolicies.length === 0 && c.services.length > 0) {
+    warnings.push({
+      path: 'recoveryPolicies',
+      message: 'No recovery policies: MONITORING_HEALTHY is decided by a single health signal or a person.',
+    });
+  }
+
   if (c.jira === null) {
     warnings.push({
       path: 'jira',

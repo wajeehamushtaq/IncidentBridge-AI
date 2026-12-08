@@ -25,6 +25,9 @@ The shared invariants live in `../architecture/domain-model.md` and the state ma
 | [administration.md](administration.md) | H Enterprise Administration + Policy | Yes |
 | [rovo-agent.md](rovo-agent.md) | Reliability Commander | Yes (GET-only) |
 | [demo-environment.md](demo-environment.md) | NexaWork seed, reset, simulator | Yes |
+| [recovery-verification.md](recovery-verification.md) | Recovery Verification Engine (upgrade 2026-12) | Yes |
+| [context-graph.md](context-graph.md) | Incident Context Graph + Teamwork Graph (upgrade 2026-12) | Yes (Teamwork Graph not yet verified on site) |
+| [reliability-dashboard.md](reliability-dashboard.md) | Reliability Impact Dashboard (upgrade 2026-12) | Yes |
 
 ## Common Definition of Done (applies to every spec)
 

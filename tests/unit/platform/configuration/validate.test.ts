@@ -40,8 +40,29 @@ const base = (): OrganizationConfiguration => {
       ],
     },
   ];
+  c.recoveryPolicies = [recoveryPolicy()];
   return c;
 };
+
+const recoveryPolicy = (
+  o: Partial<OrganizationConfiguration['recoveryPolicies'][number]> = {},
+): OrganizationConfiguration['recoveryPolicies'][number] => ({
+  id: 'api-recovery',
+  name: 'API recovery',
+  serviceIds: ['api'],
+  isDefault: false,
+  conditions: [
+    { metric: 'error_rate_5xx_pct', operator: 'LT', threshold: 1, regressionThreshold: 5 },
+    { metric: 'latency_p95_ms', operator: 'LT', threshold: 300 },
+  ],
+  healthyWindowMinutes: 5,
+  minConsecutiveHealthy: 5,
+  regressionConsecutive: 2,
+  recoveryTimeoutMinutes: 30,
+  postRestoreWatchMinutes: 30,
+  maxSampleGapMinutes: 3,
+  ...o,
+});
 
 const paths = (c: unknown) => validateConfiguration(c).errors.map((e) => e.path);
 
@@ -193,5 +214,79 @@ describe('configuration validation (docs/specifications/administration.md FR-H2)
     const c = base();
     c.tags = ['db-connection', 'db-connection'];
     expect(paths(c)).toContain('tags');
+  });
+
+  describe('recovery policies (Recovery Verification Engine)', () => {
+    it('warns when monitoring is required but no recovery policy exists', () => {
+      const c = base();
+      c.recoveryPolicies = [];
+      expect(validateConfiguration(c).warnings.map((w) => w.path)).toContain('recoveryPolicies');
+    });
+
+    it('rejects unknown services, double coverage and a second default', () => {
+      const c = base();
+      c.recoveryPolicies = [
+        recoveryPolicy({ serviceIds: ['api', 'ghost'] }),
+        recoveryPolicy({ id: 'other', serviceIds: ['api'] }),
+        recoveryPolicy({ id: 'd1', serviceIds: [], isDefault: true }),
+        recoveryPolicy({ id: 'd2', serviceIds: [], isDefault: true }),
+      ];
+      const r = validateConfiguration(c);
+      expect(r.valid).toBe(false);
+      expect(r.errors.map((e) => e.message)).toEqual(
+        expect.arrayContaining([
+          'Unknown services: ghost.',
+          "Service 'api' is already covered by recovery policy 'api-recovery'.",
+          'At most one recovery policy can be the default.',
+        ]),
+      );
+    });
+
+    it('rejects a regression threshold that is not worse than the healthy threshold', () => {
+      const c = base();
+      c.recoveryPolicies = [
+        recoveryPolicy({
+          conditions: [
+            { metric: 'error_rate_5xx_pct', operator: 'LT', threshold: 5, regressionThreshold: 1 },
+            { metric: 'availability_pct', operator: 'GTE', threshold: 99, regressionThreshold: 99.9 },
+          ],
+        }),
+      ];
+      expect(paths(c)).toEqual([
+        'recoveryPolicies[0].conditions[0].regressionThreshold',
+        'recoveryPolicies[0].conditions[1].regressionThreshold',
+      ]);
+    });
+
+    it('rejects duplicate metrics, a timeout not longer than the window, and a policy that covers nothing', () => {
+      const c = base();
+      c.recoveryPolicies = [
+        recoveryPolicy({
+          conditions: [
+            { metric: 'cpu_pct', operator: 'LT', threshold: 80 },
+            { metric: 'cpu_pct', operator: 'LT', threshold: 70 },
+          ],
+          healthyWindowMinutes: 30,
+          recoveryTimeoutMinutes: 30,
+        }),
+        recoveryPolicy({ id: 'empty', serviceIds: [] }),
+      ];
+      expect(paths(c)).toEqual(
+        expect.arrayContaining([
+          'recoveryPolicies[0].conditions[1].metric',
+          'recoveryPolicies[0].recoveryTimeoutMinutes',
+          'recoveryPolicies[1].serviceIds',
+        ]),
+      );
+    });
+
+    it('rejects out-of-range values structurally (unknown metric, zero samples)', () => {
+      const c = base() as unknown as { recoveryPolicies: Record<string, unknown>[] };
+      c.recoveryPolicies[0] = { ...c.recoveryPolicies[0], minConsecutiveHealthy: 0 };
+      expect(validateConfiguration(c).valid).toBe(false);
+      const d = base() as unknown as { recoveryPolicies: { conditions: Record<string, unknown>[] }[] };
+      d.recoveryPolicies[0]!.conditions[0] = { metric: 'mood', operator: 'LT', threshold: 1 };
+      expect(validateConfiguration(d).valid).toBe(false);
+    });
   });
 });

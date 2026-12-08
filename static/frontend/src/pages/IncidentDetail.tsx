@@ -8,6 +8,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { call, type ErrorDetail } from '../api';
 import { StatusBadge } from '../components/Badges';
 import { AskCommander } from '../components/AskCommander';
+import { ContextGraph } from '../components/ContextGraph';
 import { Mitigations } from '../components/Mitigations';
 import { PostmortemPanel } from '../components/PostmortemPanel';
 import { Recovery } from '../components/Recovery';
@@ -398,6 +399,8 @@ export function IncidentDetail({ incidentId, onBack }: { incidentId: string; onB
           </>
         )}
       </section>
+
+      <ContextGraph incidentId={inc.id} version={inc.version} />
 
       <ResponseTasks
         incidentId={inc.id}

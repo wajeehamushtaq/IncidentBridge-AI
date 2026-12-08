@@ -260,6 +260,15 @@ describe('severity mapping and impact (FR-B3, FR-B5)', () => {
       'customer-portal',
       'database-infrastructure',
       'notification-service',
+      'payment-api',
+    ]);
+  });
+
+  it('an external vendor outage impacts the services that depend on it', () => {
+    expect(affectedServices(cfg.services, ['payment-provider']).sort()).toEqual([
+      'customer-portal',
+      'payment-api',
+      'payment-provider',
     ]);
   });
 });

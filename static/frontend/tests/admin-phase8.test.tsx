@@ -39,7 +39,9 @@ describe('Roles tab', () => {
     await screen.findByText('Wajeeha M');
     await expectNoA11yViolations(container);
 
-    fireEvent.change(screen.getByRole('textbox', { name: /search Jira users/ }), { target: { value: 'bob' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /search Jira users/ }), {
+      target: { value: 'bob' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
     await screen.findByText('Bob Builder');
@@ -74,19 +76,77 @@ describe('Roles tab', () => {
 });
 
 describe('Demo scenarios tab', () => {
-  it('lists exactly the scenarios the server accepts', () => {
+  beforeEach(() => {
+    handlers.set('demo.listScenarios', () =>
+      ok({
+        scenarios: [
+          {
+            key: 'deployment-regression',
+            label: 'A',
+            title: 'Deployment regression',
+            description: 'Booking API 2.4.0 deploy, then 5xx.',
+            expected: ['A P1 incident correlated with the deployment.'],
+            lastRun: { at: '2026-12-07T10:00:00.000Z', incidentIds: ['inc-1'], open: ['inc-1'] },
+          },
+          {
+            key: 'dependency-outage',
+            label: 'C',
+            title: 'Third-party outage',
+            description: 'Payment Provider outage.',
+            expected: ['Classified as third-party.'],
+            lastRun: null,
+          },
+        ],
+      }),
+    );
+    handlers.set('demo.getTelemetryProfiles', () =>
+      ok({ profiles: [{ serviceId: 'booking-api', name: 'Booking API', profile: 'RECOVERING' }] }),
+    );
+    handlers.set('demo.runScenario', () => ok({ incidentIds: ['inc-2'] }));
+    handlers.set('demo.setTelemetryProfile', () => ok({ serviceId: 'booking-api', profile: 'REGRESSING' }));
+    handlers.set('demo.reset', () =>
+      ok({ archived: ['inc-1'], failed: [], telemetryProfilesReset: 7, kept: 'Audit records are kept.' }),
+    );
+  });
+
+  it('the fallback list has exactly the scenarios the server accepts', () => {
     expect(SCENARIOS.map((s) => s.key)).toEqual([...DEMO_SCENARIO_KEYS]);
   });
 
-  it('runs a scenario and reports the result', async () => {
+  it('shows descriptions and expected outcomes, blocks a duplicate run, and runs another scenario', async () => {
     const { container } = render(<DemoScenarios />);
+    await screen.findByText('Payment Provider outage.');
     await expectNoA11yViolations(container);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Run scenario' })[0]!);
-    await screen.findByText(/1 incident\(s\) created or updated/);
+    expect(screen.getByText('A P1 incident correlated with the deployment.')).toBeTruthy();
+    expect(screen.getByText(/Previous run still open: inc-1/)).toBeTruthy();
+    const [a, c] = screen.getAllByRole('button', { name: 'Run scenario' });
+    expect((a as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(c!);
+    await screen.findByText(/Scenario C \(Third-party outage\): done/);
+    expect(calls.find((x) => x.name === 'demo.runScenario')?.payload).toEqual({
+      scenario: 'dependency-outage',
+    });
+  });
+
+  it('changes a simulated telemetry profile', async () => {
+    render(<DemoScenarios />);
+    const sel = await screen.findByRole('combobox', { name: /Booking API/ });
+    fireEvent.change(sel, { target: { value: 'REGRESSING' } });
     await waitFor(() =>
-      expect(calls.find((c) => c.name === 'demo.runScenario')?.payload).toEqual({
-        scenario: 'deployment-regression',
+      expect(calls.find((x) => x.name === 'demo.setTelemetryProfile')?.payload).toEqual({
+        serviceId: 'booking-api',
+        profile: 'REGRESSING',
       }),
     );
+  });
+
+  it('reset needs a confirmation step and reports what was kept', async () => {
+    render(<DemoScenarios />);
+    await screen.findByText('Payment Provider outage.');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset demo…' }));
+    expect(calls.some((x) => x.name === 'demo.reset')).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm reset' }));
+    await screen.findByText(/1 simulated incident\(s\) archived/);
+    expect(screen.getByText(/Audit records are kept/)).toBeTruthy();
   });
 });

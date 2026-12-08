@@ -1,4 +1,7 @@
-/** Scheduled maintenance: outbox redelivery, Jira task reconciliation, mitigation expiry. Each step is isolated. */
+/**
+ * Scheduled maintenance: outbox redelivery, Jira task reconciliation, mitigation expiry, recovery monitoring.
+ * Each step is isolated.
+ */
 import { createAppServices } from '../integrations/forge/composition';
 import { log } from '../integrations/forge/log';
 import { redeliverOutbox } from '../platform/events/outbox';
@@ -9,6 +12,8 @@ export async function handler(): Promise<void> {
     ['outbox', () => redeliverOutbox(svc)],
     ['tasks', () => svc.orchestration.reconcile()],
     ['mitigations', () => svc.mitigations.expireStale()],
+    // Recovery Verification Engine: pull provider samples and apply recovery timeouts.
+    ['recovery', () => svc.recovery.sweep()],
   ];
   for (const [name, run] of steps) {
     const started = Date.now();

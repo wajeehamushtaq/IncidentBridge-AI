@@ -53,3 +53,24 @@ demo:marker                    -> { seededAt, seedVersion }  (demo reset only wo
 - Nonces expire after 24h and processed markers after 7d, both through TTL.
 - Domain data and audit records are kept until uninstall.
 - Data deletion on uninstall follows Forge platform behaviour. This is documented as a limitation.
+
+## 6. Upgrade 2026-12: storage changes
+
+**No new custom entities and no index changes.** Forge forbids removing or retyping deployed entities, so all additions are optional fields inside existing JSON payloads. Older records read without them:
+
+| Record | New optional fields |
+|---|---|
+| Incident | `acknowledgedAt` (MTTA), `restoredAt` (MTTR), `recoveryHistory[]` `{round, outcome: CONFIRMED\|FAILED\|REGRESSED_AFTER_RESTORE, monitorStatus, at, reasons}`, `demoArchived {at, by}`, `recovery.monitor` (RecoveryMonitor: policy snapshot, at most 60 samples per service, at most 5 services) |
+| Deployment | `environment`, `changes {pullRequests, commits, migrations}` |
+| Configuration | `recoveryPolicies[]`, plus `kind` (INTERNAL/EXTERNAL) and `runbooks[]` on services. Stored configurations are upgraded on read (`recoveryPolicies` defaults to `[]`) |
+
+**New KVS keys:**
+
+```
+demo:telemetry:{serviceId}       -> { profile, setBy }        (simulated provider behaviour; cleared by demo reset)
+demo:run:{scenarioKey}           -> { scenario, incidentIds, at, by }   (duplicate-run guard)
+demo:incident:{incidentId}       -> { scenario, at }          (marks a simulated scenario incident; required to archive it)
+twg:{accountId}:{issueKey}       -> Teamwork Graph result     (TTL 300 s, per user, because results respect the user's permissions)
+```
+
+**Migration:** none needed. Activate a configuration that contains `recoveryPolicies` (for example, reload the NexaWork template) to switch MONITORING_HEALTHY from manual or signal-based checks to policy-driven checks. Incidents already in VERIFYING keep their round as it was.

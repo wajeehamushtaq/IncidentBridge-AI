@@ -53,6 +53,15 @@ export interface Incident {
   closedAt: string | null;
   reopenCount?: number;
   recovery: RecoveryVerification | null;
+  acknowledgedAt?: string | null;
+  restoredAt?: string | null;
+  recoveryHistory?: {
+    round: number;
+    outcome: 'CONFIRMED' | 'FAILED' | 'REGRESSED_AFTER_RESTORE';
+    monitorStatus: MonitorStatus | null;
+    at: string;
+    reasons: string[];
+  }[];
   version: number;
 }
 export interface DeploymentRecord {
@@ -75,7 +84,8 @@ export type IncidentAction =
   | 'skipMitigation'
   | 'confirmRestoration'
   | 'close'
-  | 'reopen';
+  | 'reopen'
+  | 'collectTelemetry';
 export interface IncidentView {
   incident: Incident;
   rankedEvidence: (IncidentEvidence & { rank: number })[];
@@ -186,6 +196,65 @@ export interface RecoveryVerification {
   status: 'NOT_READY' | 'READY' | 'FAILED' | 'CONFIRMED';
   confirmedBy: string | null;
   confirmedAt: string | null;
+  monitor?: RecoveryMonitor | null;
+}
+
+// ---------- Recovery Verification Engine (mirrors src/modules/recovery/domain/monitoring.ts) ----------
+export type MonitorStatus = 'MONITORING' | 'RECOVERED' | 'REGRESSED' | 'RECOVERY_FAILED';
+export type SampleVerdict = 'HEALTHY' | 'UNHEALTHY' | 'REGRESSION' | 'UNKNOWN';
+export interface MetricSample {
+  sampleId: string;
+  serviceId: string;
+  observedAt: string;
+  metrics: Record<string, number | undefined>;
+  sourceKind: 'SIMULATED' | 'EXTERNAL';
+  provider: string;
+  receivedAt: string;
+}
+export interface PolicyCondition {
+  metric: string;
+  operator: 'LT' | 'LTE' | 'GT' | 'GTE';
+  threshold: number;
+  regressionThreshold?: number;
+}
+export interface ServiceMonitor {
+  serviceId: string;
+  policy: {
+    id: string;
+    name: string;
+    conditions: PolicyCondition[];
+    healthyWindowMinutes: number;
+    minConsecutiveHealthy: number;
+    regressionConsecutive: number;
+    recoveryTimeoutMinutes: number;
+    postRestoreWatchMinutes: number;
+    maxSampleGapMinutes: number;
+  };
+  samples: MetricSample[];
+  status: MonitorStatus;
+  decidedAt: string | null;
+  streak: { count: number; since: string | null; spanMinutes: number };
+  latest: {
+    sampleId: string;
+    observedAt: string;
+    verdict: SampleVerdict;
+    conditions: (PolicyCondition & {
+      value: number | null;
+      outcome: SampleVerdict;
+      regressionThreshold: number | null;
+    })[];
+  } | null;
+  reasons: string[];
+}
+export interface RecoveryMonitor {
+  configVersion: number;
+  startedAt: string;
+  notBefore: string;
+  services: ServiceMonitor[];
+  unmonitoredServiceIds: string[];
+  status: MonitorStatus;
+  evaluatedAt: string;
+  restoredAt: string | null;
 }
 export interface PreventionAction {
   id: string;
