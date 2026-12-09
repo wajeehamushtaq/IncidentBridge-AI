@@ -26,11 +26,11 @@ This guide walks you through recording the IncidentBridge AI demo video. No vide
 |---|---|
 | A screen recorder | On a Mac, press **Cmd + Shift + 5** → **Record Entire Screen** (or **Record Selected Portion**) → **Options → Microphone** → **Record**. Stop with the ■ button in the menu bar. |
 | A microphone | Your laptop mic is fine in a quiet room; earphones with a mic are better. |
-| Simple editing (optional) | **iMovie** (free on Mac): drag the clips onto the timeline, trim the start and end of each, then **File → Share → File**. |
+| Simple editing (optional) | **QuickTime Player** (already on every Mac). To cut the start or end, open a clip, choose **Edit → Trim**, drag the yellow handles, then **Trim**. To join clips, open the first clip, choose **Edit → Add Clip to End…** for each of the others, then **File → Export As → 1080p**. iMovie works too, but the current version needs macOS 26.6 or later. |
 | Three Jira accounts | See Part 2. |
 | About 45 minutes | 30 minutes of preparation, then the recording. |
 
-**Tip:** record **one scene at a time** and join the clips in iMovie afterwards. If you stumble, just redo that scene.
+**Tip:** record **one scene at a time** and join the clips in QuickTime afterwards. If you stumble, just redo that scene.
 
 ---
 
@@ -227,6 +227,6 @@ Rovo's wording changes between runs. Record this scene twice and keep the cleare
 ## Part 6: After recording
 1. Watch the whole video once. **Check:** it's under **5:00**.
 2. **Check:** the **Simulated** labels are visible wherever simulated data appears.
-3. **Check:** no email addresses, tokens or browser profile names are visible. Blur them in iMovie if needed.
+3. **Check:** no email addresses, tokens or browser profile names are visible. If one is, re-record that scene with the tab closed (QuickTime cannot blur).
 4. Upload to YouTube with visibility **Public**, and paste the link into Devpost.
 5. Back in W1, go to **Demo scenarios → Reset demo… → Confirm reset**, so the site is clean for the judges.
