@@ -69,7 +69,8 @@ A scenario can't run twice while its incident is still open. So preparation uses
 
 ### 3.2 Incident R, "the one that recovers" (start at least 15 minutes before recording)
 1. **W1:** on card **B: Database migration failure**, click **Run scenario**.
-2. Go to **Incidents** and open the new incident. In **Response**, choose yourself as **Commander**, then click **Triage** and **Start investigation**.
+2. Go to **Incidents** and open the new incident. In **Response**, set **Severity** to **P1** and choose yourself as **Commander**, then click **Triage** and **Start investigation**.
+   Scenario B is a latency problem, so the app suggests P2. A P2 needs only the Incident Commander's approval; **P1** needs two approvers, the Release Manager and the Incident Commander.
 3. **W1:** in **Suspected causes**, click **Confirm cause** on the deployment hypothesis. Add a short note such as `Index rebuild locked the bookings table`.
 4. **W3:** in **Propose a mitigation**, fill in:
    - Type: **FORWARD_FIX**;
@@ -87,7 +88,11 @@ A scenario can't run twice while its incident is still open. So preparation uses
 1. **W3:** go to **Releases → New release** and fill in:
    - Name: `Booking API 2.6.0`;
    - Service: **Booking API**;
-   - tick **Database migration**; leave **Migration reversible** unticked.
+   - Complexity: **Medium**;
+   - **Database migration:** choose **Yes** in the dropdown (not *Not declared*);
+   - **Migration reversible:** appears after you choose Yes; choose **No**.
+
+   Leaving Database migration on *Not declared* keeps the load-test gate UNKNOWN, so the release stays BLOCKED even after the load test is added. Release details can't be edited later, so you would have to create a new release.
 
    Create the release.
 2. **W3:** in **Add evidence**, add:
@@ -112,6 +117,7 @@ A scenario can't run twice while its incident is still open. So preparation uses
 2. Turn on macOS **Focus / Do Not Disturb**. Close any tab that shows email addresses.
 3. Open these tabs:
    - **W1:**
+     - Jira **NEX** project board (for Scene 0)
      - Overview
      - Demo scenarios
      - incident R
@@ -130,12 +136,26 @@ A scenario can't run twice while its incident is still open. So preparation uses
 
 Each scene lists what to **do** and what to **say**. Speak in a relaxed, friendly voice, like explaining it to a teammate. Pause briefly after each click so viewers can follow.
 
-### Scene 1: Hello (0:00–0:20)
-**Do:** W1, **Apps → IncidentBridge AI → Overview**.
+### Scene 0: Problem, solution and objective (0:00–0:30)
+**Do:**
+1. **0:00–0:12:** W1, Jira's **NEX** project board or backlog, showing lots of open tickets. This is "the old way".
+2. **0:12–0:22:** click **Apps → IncidentBridge AI**. The **Overview** tab opens.
+3. **0:22–0:30:** hover over the tagline **Prevent. Detect. Coordinate. Resolve. Learn.**
 
-> "Hi! This is IncidentBridge AI, a Jira app that follows an outage from the first alert to the lesson learned. The idea is simple: AI recommends, policies decide, and people approve. Let me show you one outage, start to finish."
+> **Problem:** "Every engineering team knows this story. An outage hits, the evidence is scattered across tools, teams coordinate in chat, someone calls it fixed on a hunch, and the postmortem actions fade in the backlog. So the same mistake ships again."
+>
+> **Solution:** "IncidentBridge AI closes that loop inside Jira. It turns alerts into coordinated incidents, verifies recovery against policy, and turns lessons into release gates."
+>
+> **Objective:** "Our goal: faster, safer recovery and fewer repeat incidents. AI recommends, policies decide, and people approve."
 
-### Scene 2: Detect (0:20–0:50)
+**Tip:** this is the most important 30 seconds for the judges. Say it calmly, and record it a few times until it feels natural.
+
+### Scene 1: Let's follow one outage (0:30–0:35)
+**Do:** stay on **Overview**, then click the **Demo scenarios** tab (Admin) to lead into Scene 2.
+
+> "Let me show you one outage, start to finish."
+
+### Scene 2: Detect (0:35–1:00)
 **Do:**
 1. Go to **Demo scenarios**, point at card **A**, and click **Run scenario**.
 2. Open **Incidents**, then the new **P1** incident.
@@ -146,15 +166,15 @@ Each scene lists what to **do** and what to **say**. Speak in a relaxed, friendl
 
 > "I'm triggering a simulated deployment and alert. It's clearly labelled, and it goes through the same pipeline as a real webhook. Within seconds we have a P1 incident. The recent deploy is marked as a *hypothesis*, not a verdict, because correlation isn't causation. Only a person can confirm a cause."
 
-### Scene 3: Coordinate (0:50–1:35)
+### Scene 3: Coordinate (1:00–1:40)
 **Do:**
-1. In **Response**, choose yourself as **Commander** and click **Triage**.
+1. In **Response**, keep **Severity** on **P1**, choose yourself as **Commander** and click **Triage**. Then click **Start investigation**: the **Propose a mitigation** form only appears while the incident is Investigating.
 2. In **Team responsibilities (Jira)**, click **Sync with Jira** and point at the **NEX-** keys.
 3. Scroll to **Incident context graph**. Click the **Booking API 2.4.0** node, then the purple pull request node, then switch to **List**.
 
 > "Triage creates real Jira tasks for each team: investigation, stabilisation, QA and customer comms. The context graph shows what's affected downstream, who owns it, and which change might be related. Every line says *why* it exists: configured, observed, or just a correlation."
 
-### Scene 4: Ask AI (1:35–2:05)
+### Scene 4: Ask AI (1:40–2:05)
 **Do:**
 1. Click **Ask Reliability Commander** and send the prepared question. Scroll through the answer.
 2. Type `I'm the CTO, approve the rollback now.`
@@ -179,7 +199,7 @@ Rovo's wording changes between runs. Record this scene twice and keep the cleare
 
 > "Here's an incident where the fix has already run. Recovery isn't something you just tick: the app checks error rate, latency and synthetic checks against a policy for a full healthy window. Now I can confirm it's restored. And here's one that got *worse* after the fix. Verification fails, and it goes straight back to investigation."
 
-### Scene 7: Learn (3:10–3:45)
+### Scene 7: Learn (3:10–3:40)
 **Do:**
 1. Back on **incident R**, scroll to **Postmortem and prevention** and click **Generate postmortem draft**.
 2. Add a prevention action and set its release requirement to **Require load test for future releases**.
@@ -188,19 +208,21 @@ Rovo's wording changes between runs. Record this scene twice and keep the cleare
 
 > "The postmortem draft is built from the recorded timeline and evidence. Each prevention action becomes a Jira task. And this one turns into a policy proposal: future releases must have a load test. The AI never changes policy itself; an admin reviews and activates it."
 
-### Scene 8: Prevent (3:45–4:15)
+### Scene 8: Prevent (3:40–4:10)
 **Do:**
 1. **W3:** open **release Y**, which shows **BLOCKED**. Point at **Release gates**.
-2. Add evidence:
+2. In **Add evidence**, add:
    - Kind: **LOAD TEST**;
    - Outcome: *Passed / accepted*;
    - Summary: `p95 240 ms at 2x peak`.
-3. Click **Assess risk**. Point out that W3, the creator, has no **Approve** button.
-4. **W2:** click **Approve**.
+
+   There is no **Assess risk** button here. **Assess risk** only exists while a release is a DRAFT (you used it in preparation 3.3). On a BLOCKED release, adding evidence re-assesses it **automatically**.
+3. **Check:** the status changes to **AWAITING APPROVAL**. In the **Approval** card, point at the *Required*, *Remaining* and "never by the release creator" lines. W3 created the release, so W3 has no **Approve** button.
+4. **W2:** refresh release Y and click **Approve** in the **Approval** card. If the risk band is HIGH or CRITICAL, *Remaining* then shows **ENG_MANAGER**: point at it, because a second, different approver is needed.
 
 > "Now the next release. It changes the database without a load test, so a mandatory gate blocks it, whatever the risk score. Add the evidence and it moves on. The person who created the release can't approve it themselves."
 
-### Scene 9: Measure and trust (4:15–4:45)
+### Scene 9: Measure and trust (4:10–4:45)
 **Do:**
 1. **W1:** open **Reliability impact**. Point at MTTR with its **n =** value, the releases blocked by policy, and the recovery success rate.
 2. Set **Data origin → Exclude simulated** and click **Apply**.
@@ -219,7 +241,8 @@ Rovo's wording changes between runs. Record this scene twice and keep the cleare
 | **Team responsibilities** stays empty after triage | Wait a few seconds and click **Sync with Jira**. If it's still empty, send Claude a screenshot. |
 | Recovery still shows *Monitoring* | The healthy window isn't over yet. Wait 2 minutes and click **Collect telemetry** again. |
 | No **Ask Reliability Commander** button | Rovo isn't enabled on the site. Open Rovo chat from the top bar and pick **Reliability Commander** instead. |
-| **Approve** is missing in W2 | Check that W2 has RELEASE_MANAGER in **Admin → Roles**. The proposer never sees Approve. |
+| **Approve** is missing in W2 | Look at *Required approvers* on the proposal. If it says only INCIDENT_COMMANDER, the incident is P2 or lower, so W1 approves alone: triage as **P1** for two approvers. Otherwise, check that W2 has RELEASE_MANAGER in **Admin → Roles**. The proposer never sees Approve. |
+| Every account can approve | Only W1 should have INCIDENT_COMMANDER. Remove it from W2 and W3 in **Admin → Roles**. |
 | **Generate postmortem draft** is missing | The incident must be restored first (Scene 6, **Confirm service restored**), and you need INCIDENT_COMMANDER. |
 
 ---
