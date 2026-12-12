@@ -1,3 +1,5 @@
+<img width="1024" height="1024" alt="0ac3d6d6-df37-4dbc-aead-625803012d08" src="https://github.com/user-attachments/assets/115fdcfe-bb5a-417f-9383-9eb812b980b2" />
+
 # IncidentBridge AI
 
 **Prevent. Detect. Coordinate. Resolve. Learn.**
